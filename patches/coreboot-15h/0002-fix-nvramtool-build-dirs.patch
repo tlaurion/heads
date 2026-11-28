@@ -1,0 +1,13 @@
+diff --git a/util/nvramtool/Makefile.inc b/util/nvramtool/Makefile.inc
+index 48f6d86557..2fff9eb6e2 100644
+--- a/util/nvramtool/Makefile.inc
++++ b/util/nvramtool/Makefile.inc
+@@ -39,7 +39,7 @@ endif
+ $(objutil)/nvramtool $(objutil)/nvramtool/accessors $(objutil)/nvramtool/cli:
+ 	mkdir -p $@
+ 
+-$(objutil)/nvramtool/%.o: $(top)/util/nvramtool/%.c
++$(objutil)/nvramtool/%.o: $(top)/util/nvramtool/%.c | $(objutil)/nvramtool $(objutil)/nvramtool/accessors $(objutil)/nvramtool/cli
+ 	printf "    HOSTCC     $(subst $(objutil)/,,$(@))\n"
+ 	$(HOSTCC) $(NVRAMTOOLFLAGS) $(HOSTCFLAGS) -c -o $@ $<
+ 
