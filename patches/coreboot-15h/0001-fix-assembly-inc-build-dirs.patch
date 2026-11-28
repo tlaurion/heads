@@ -1,0 +1,13 @@
+diff --git a/src/arch/x86/Makefile.inc b/src/arch/x86/Makefile.inc
+index cc094d111f..a4d34d3b48 100644
+--- a/src/arch/x86/Makefile.inc
++++ b/src/arch/x86/Makefile.inc
+@@ -56,7 +56,7 @@ pci$(stripped_vgabios_dgpu_id).rom-type := optionrom
+ # into a single generated file.
+ crt0s = $(cpu_incs-y)
+ 
+-$(objgenerated)/assembly.inc: $$(crt0s)
++$(objgenerated)/assembly.inc: $$(crt0s) build-dirs
+ 	@printf "    GEN        $(subst $(obj)/,,$(@))\n"
+ 	printf '$(foreach crt0,$(crt0s),#include "$(crt0)"\n)' > $@
+ 
