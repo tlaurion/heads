@@ -1,0 +1,531 @@
+From 30e5aa61544ea69c25163415ecca1fba426a283d Mon Sep 17 00:00:00 2001
+From: Dan Scott <dan.scott@intel.com>
+Date: Fri, 13 Nov 2026 13:13:08 -0800
+Subject: [PATCH] Add common.pltrst_gpio_lock module
+
+Signed-off-by: Dan Scott <dan.scott@intel.com>
+---
+ chipsec/cfg/8086/GPIO/pltrst_gpio-mtl.xml     |  54 ++++++
+ .../cfg/8086/GPIO/pltrst_gpio-pch5xxlp.xml    |  54 ++++++
+ chipsec/cfg/8086/GPIO/pltrst_gpio-pch8xx.xml  |  54 ++++++
+ chipsec/cfg/8086/mtl.xml                      |   4 +
+ chipsec/cfg/8086/pch_5xxlp.xml                |   1 +
+ chipsec/cfg/8086/pch_8xx.xml                  |   3 +
+ chipsec/modules/common/pltrst_gpio_lock.py    |  94 +++++++++
+ tests/modules/test_pltrst_gpio_lock.py        | 183 ++++++++++++++++++
+ 8 files changed, 447 insertions(+)
+ create mode 100644 chipsec/cfg/8086/GPIO/pltrst_gpio-mtl.xml
+ create mode 100644 chipsec/cfg/8086/GPIO/pltrst_gpio-pch5xxlp.xml
+ create mode 100644 chipsec/cfg/8086/GPIO/pltrst_gpio-pch8xx.xml
+ create mode 100644 chipsec/modules/common/pltrst_gpio_lock.py
+ create mode 100644 tests/modules/test_pltrst_gpio_lock.py
+
+diff --git a/chipsec/cfg/8086/GPIO/pltrst_gpio-mtl.xml b/chipsec/cfg/8086/GPIO/pltrst_gpio-mtl.xml
+new file mode 100644
+index 0000000000..9774b57e69
+--- /dev/null
++++ b/chipsec/cfg/8086/GPIO/pltrst_gpio-mtl.xml
+@@ -0,0 +1,54 @@
++<?xml version="1.0"?>
++<configuration>
++<!--
++CHIPSEC: Platform Security Assessment Framework
++Copyright (c) 2026, Intel Corporation
++
++This program is free software; you can redistribute it and/or
++modify it under the terms of the GNU General Public License
++as published by the Free Software Foundation; Version 2.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with this program; if not, write to the Free Software
++Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++
++Contact information:
++chipsec@intel.com
++-->
++
++    <!--
++    Pad configuration lock registers for the GPIO group that carries PLTRST# (GPP_B13).
++    Layout: PADCFGLOCK_GPP_B at community offset 0x110 (Meteor Lake SoC GPIO Community 5).
++    The sideband port is supplied by the platform mm_msgbus definition.
++    -->
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- Configuration registers              -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <registers>
++        <register name="PADCFGLOCK_GPP_B"   type="mm_msgbus" offset="0x110" size="4" desc="GPIO Group B Pad Configuration Lock">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock"/>
++        </register>
++        <register name="PADCFGLOCKTX_GPP_B" type="mm_msgbus" offset="0x114" size="4" desc="GPIO Group B Pad Configuration Lock Tx">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock Tx"/>
++        </register>
++    </registers>
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- 'Controls'                           -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <controls>
++        <control name="PltrstGpioPin"   register="PADCFGLOCK_GPP_B"   field="PLTRST" desc="Platform Reset GPIO Pin Configuration Lock"/>
++        <control name="PltrstGpioPinTx" register="PADCFGLOCKTX_GPP_B" field="PLTRST" desc="Platform Reset GPIO Pin Tx Lock"/>
++    </controls>
++
++</configuration>
+diff --git a/chipsec/cfg/8086/GPIO/pltrst_gpio-pch5xxlp.xml b/chipsec/cfg/8086/GPIO/pltrst_gpio-pch5xxlp.xml
+new file mode 100644
+index 0000000000..6a4d568d5e
+--- /dev/null
++++ b/chipsec/cfg/8086/GPIO/pltrst_gpio-pch5xxlp.xml
+@@ -0,0 +1,54 @@
++<?xml version="1.0"?>
++<configuration>
++<!--
++CHIPSEC: Platform Security Assessment Framework
++Copyright (c) 2026, Intel Corporation
++
++This program is free software; you can redistribute it and/or
++modify it under the terms of the GNU General Public License
++as published by the Free Software Foundation; Version 2.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with this program; if not, write to the Free Software
++Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++
++Contact information:
++chipsec@intel.com
++-->
++
++    <!--
++    Pad configuration lock registers for the GPIO group that carries PLTRST# (GPP_B13).
++    Layout: PADCFGLOCK_GPP_B at community offset 0x80 (500 Series PCH-LP GPIO Community 0).
++    The sideband port is supplied by the platform mm_msgbus definition.
++    -->
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- Configuration registers              -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <registers>
++        <register name="PADCFGLOCK_GPP_B"   type="mm_msgbus" offset="0x80" size="4" desc="GPIO Group B Pad Configuration Lock">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock"/>
++        </register>
++        <register name="PADCFGLOCKTX_GPP_B" type="mm_msgbus" offset="0x84" size="4" desc="GPIO Group B Pad Configuration Lock Tx">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock Tx"/>
++        </register>
++    </registers>
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- 'Controls'                           -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <controls>
++        <control name="PltrstGpioPin"   register="PADCFGLOCK_GPP_B"   field="PLTRST" desc="Platform Reset GPIO Pin Configuration Lock"/>
++        <control name="PltrstGpioPinTx" register="PADCFGLOCKTX_GPP_B" field="PLTRST" desc="Platform Reset GPIO Pin Tx Lock"/>
++    </controls>
++
++</configuration>
+diff --git a/chipsec/cfg/8086/GPIO/pltrst_gpio-pch8xx.xml b/chipsec/cfg/8086/GPIO/pltrst_gpio-pch8xx.xml
+new file mode 100644
+index 0000000000..d91832365e
+--- /dev/null
++++ b/chipsec/cfg/8086/GPIO/pltrst_gpio-pch8xx.xml
+@@ -0,0 +1,54 @@
++<?xml version="1.0"?>
++<configuration>
++<!--
++CHIPSEC: Platform Security Assessment Framework
++Copyright (c) 2026, Intel Corporation
++
++This program is free software; you can redistribute it and/or
++modify it under the terms of the GNU General Public License
++as published by the Free Software Foundation; Version 2.
++
++This program is distributed in the hope that it will be useful,
++but WITHOUT ANY WARRANTY; without even the implied warranty of
++MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++GNU General Public License for more details.
++
++You should have received a copy of the GNU General Public License
++along with this program; if not, write to the Free Software
++Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++
++Contact information:
++chipsec@intel.com
++-->
++
++    <!--
++    Pad configuration lock registers for the GPIO group that carries PLTRST# (GPP_B13).
++    Layout: PADCFGLOCK_GPP_B at community offset 0x120 (800 Series PCH GPIO Community 1).
++    The sideband port is supplied by the platform mm_msgbus definition.
++    -->
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- Configuration registers              -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <registers>
++        <register name="PADCFGLOCK_GPP_B"   type="mm_msgbus" offset="0x120" size="4" desc="GPIO Group B Pad Configuration Lock">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock"/>
++        </register>
++        <register name="PADCFGLOCKTX_GPP_B" type="mm_msgbus" offset="0x124" size="4" desc="GPIO Group B Pad Configuration Lock Tx">
++            <field name="PLTRST" bit="13" size="1" desc="GPP_B13 (PLTRST#) Pad Configuration Lock Tx"/>
++        </register>
++    </registers>
++
++    <!-- #################################### -->
++    <!--                                      -->
++    <!-- 'Controls'                           -->
++    <!--                                      -->
++    <!-- #################################### -->
++    <controls>
++        <control name="PltrstGpioPin"   register="PADCFGLOCK_GPP_B"   field="PLTRST" desc="Platform Reset GPIO Pin Configuration Lock"/>
++        <control name="PltrstGpioPinTx" register="PADCFGLOCKTX_GPP_B" field="PLTRST" desc="Platform Reset GPIO Pin Tx Lock"/>
++    </controls>
++
++</configuration>
+diff --git a/chipsec/cfg/8086/mtl.xml b/chipsec/cfg/8086/mtl.xml
+index e35d8bdef3..0bb3c5ca09 100644
+--- a/chipsec/cfg/8086/mtl.xml
++++ b/chipsec/cfg/8086/mtl.xml
+@@ -55,6 +55,10 @@ chipsec@intel.com
+     <definition name="MSR" config="MSR.msr2.xml" />
+   </msr>
+ 
++  <mm_msgbus>
++    <definition name="GPIO_COM5" port="0xD5" config="GPIO.pltrst_gpio-mtl.xml" />
++  </mm_msgbus>
++
+     <!-- #################################### -->
+   <!--                                      -->
+   <!-- Memory ranges                        -->
+diff --git a/chipsec/cfg/8086/pch_5xxlp.xml b/chipsec/cfg/8086/pch_5xxlp.xml
+index abfeaaf0e8..28f8b3e218 100644
+--- a/chipsec/cfg/8086/pch_5xxlp.xml
++++ b/chipsec/cfg/8086/pch_5xxlp.xml
+@@ -64,6 +64,7 @@ chipsec@intel.com
+ 
+   <mm_msgbus>
+     <definition name="RTC" port="0xC3" config="RTC.rtc0.xml" />
++    <definition name="GPIO_COM0" port="0x6E" config="GPIO.pltrst_gpio-pch5xxlp.xml" />
+   </mm_msgbus>
+ 
+ </configuration>
+diff --git a/chipsec/cfg/8086/pch_8xx.xml b/chipsec/cfg/8086/pch_8xx.xml
+index 04a9dac692..1ae5fcf2ea 100644
+--- a/chipsec/cfg/8086/pch_8xx.xml
++++ b/chipsec/cfg/8086/pch_8xx.xml
+@@ -81,5 +81,8 @@ https://edc.intel.com/content/www/us/en/design/publications/800-series-chipset-f
+     <definition name="IO" port="0xCF9" config="IO.io0.xml" />
+   </io>
+ 
++  <mm_msgbus>
++    <definition name="GPIO_COM1" port="0x6D" config="GPIO.pltrst_gpio-pch8xx.xml" />
++  </mm_msgbus>
+ 
+ </configuration>
+diff --git a/chipsec/modules/common/pltrst_gpio_lock.py b/chipsec/modules/common/pltrst_gpio_lock.py
+new file mode 100644
+index 0000000000..fef39e0e4f
+--- /dev/null
++++ b/chipsec/modules/common/pltrst_gpio_lock.py
+@@ -0,0 +1,94 @@
++# CHIPSEC: Platform Security Assessment Framework
++# Copyright (c) 2024-2026, Intel Corporation
++#
++# This program is free software; you can redistribute it and/or
++# modify it under the terms of the GNU General Public License
++# as published by the Free Software Foundation; Version 2.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program; if not, write to the Free Software
++# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++#
++# Contact information:
++# chipsec@intel.com
++#
++
++"""
++Platform Reset GPIO pin Lock Check
++
++Gives a pass/fail result if the platform reset GPIO configuration pin is locked or not.
++
++If the pad multiplexed with PLTRST# is left unlocked, software running after boot
++firmware can reassign it to the GPIO function and drive it low, resetting devices on
++the LPC/eSPI bus (such as a discrete TPM) without a platform reset.
++
++Reference:
++    - `TPM GPIO fail: How bad OEM firmware ruins TPM security <https://mkukri.xyz/2024/06/01/tpm-gpio-fail.html>`_
++
++Usage:
++    ``chipsec_main -m common.pltrst_gpio_lock``
++
++Examples:
++    >>> chipsec_main.py -m common.pltrst_gpio_lock
++
++Controls used:
++    - PltrstGpioPin
++    - PltrstGpioPinTx
++
++.. note:: This module will only run on platforms where the controls PltrstGpioPin and PltrstGpioPinTx are defined.
++.. note:: The pad used for PLTRST# is board dependent. If the board routes PLTRST# to a different pad, the result may be a false pass or false fail.
++"""
++
++
++from chipsec.module_common import BaseModule, HWCONFIG
++from chipsec.library.returncode import ModuleResult
++
++TAGS = [HWCONFIG]
++METADATA_TAGS = ['OPENSOURCE', 'IA', 'COMMON', 'PLTRST_GPIO_LOCK']
++
++
++class pltrst_gpio_lock(BaseModule):
++
++    def __init__(self):
++        BaseModule.__init__(self)
++
++    def is_supported(self) -> bool:
++        if self.cs.control.is_defined('PltrstGpioPin') and self.cs.control.is_defined('PltrstGpioPinTx'):
++            return True
++        self.logger.log('Platform has not defined the PltrstGpioPin/Tx controls. Skipping test.')
++        self.res = ModuleResult.NOTAPPLICABLE
++        return False
++
++    def check_pltrst_gpio_pin(self) -> int:
++        pin_lock = self.cs.control.get_list_by_name('PltrstGpioPin')
++        tx_pin_lock = self.cs.control.get_list_by_name('PltrstGpioPinTx')
++        if len(pin_lock) == 0 or len(tx_pin_lock) == 0:
++            self.logger.log_error('Unable to read PltrstGpioPin/Tx controls. No enabled instances found.')
++            self.result.setStatusBit(self.result.status.ACCESS_RW)
++            return ModuleResult.ERROR
++        pin_lock.read_and_print()
++        tx_pin_lock.read_and_print()
++        for control in (*pin_lock, *tx_pin_lock):
++            register = self.cs.register.get_instance_by_name(control.get_register_name(), control.get_instance())
++            if not register or register.value == register.get_mask():
++                self.logger.log_error(f'Unable to verify {control.name}: {register.name} returned all ones or is not defined.')
++                self.result.setStatusBit(self.result.status.ACCESS_RW)
++                return ModuleResult.ERROR
++        if pin_lock.is_any_value(0) or tx_pin_lock.is_any_value(0):
++            self.logger.log_failed('Platform Reset GPIO Pin is not locked correctly.')
++            self.logger.log_warning('Please confirm Platform Reset GPIO Pin location. If it has been moved, this would be a FALSE failure.')
++            self.result.setStatusBit(self.result.status.LOCKS)
++            return ModuleResult.FAILED
++        self.logger.log_passed('Platform Reset GPIO Pins are locked correctly.')
++        self.logger.log_warning('Please confirm Platform Reset GPIO Pin location. If it has been moved, this would be a FALSE pass.')
++        return ModuleResult.PASSED
++
++    def run(self, module_argv) -> int:
++        self.logger.start_test('Platform Reset GPIO Lock Test')
++        self.res = self.check_pltrst_gpio_pin()
++        return self.result.getReturnCode(self.res)
+diff --git a/tests/modules/test_pltrst_gpio_lock.py b/tests/modules/test_pltrst_gpio_lock.py
+new file mode 100644
+index 0000000000..518aa115ca
+--- /dev/null
++++ b/tests/modules/test_pltrst_gpio_lock.py
+@@ -0,0 +1,183 @@
++# CHIPSEC: Platform Security Assessment Framework
++# Copyright (c) 2026, Intel Corporation
++#
++# This program is free software; you can redistribute it and/or
++# modify it under the terms of the GNU General Public License
++# as published by the Free Software Foundation; Version 2.
++#
++# This program is distributed in the hope that it will be useful,
++# but WITHOUT ANY WARRANTY; without even the implied warranty of
++# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
++# GNU General Public License for more details.
++#
++# You should have received a copy of the GNU General Public License
++# along with this program; if not, write to the Free Software
++# Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301, USA.
++
++import unittest
++from typing import Tuple
++from unittest.mock import Mock
++
++from chipsec.cfg.parsers.controls import CONTROLHelper
++from chipsec.library.register import NullRegister, ObjList
++from chipsec.library.returncode import ModuleResult
++from chipsec.modules.common.pltrst_gpio_lock import pltrst_gpio_lock
++
++
++class TestPltrstGpioLock(unittest.TestCase):
++    def setUp(self) -> None:
++        self.module = Mock()
++        self.registers = {}
++        self.module.cs.register.get_instance_by_name.side_effect = lambda name, inst: self.registers.get((name, inst), NullRegister(name, inst))
++
++    def _make_register(self, name: str, value: int) -> Mock:
++        register = Mock()
++        register.name = name
++        register.value = value
++        register.get_mask.return_value = 0xFFFFFFFF
++        register.get_instance.return_value = 0
++        register.read_field.return_value = (value >> 13) & 1
++        self.registers[(name, 0)] = register
++        return register
++
++    def _make_control_list(self, unlocked: bool, reg_name: str, reg_value: int = 0x2000) -> Mock:
++        self._make_register(reg_name, reg_value)
++        control = Mock()
++        control.get_register_name.return_value = reg_name
++        control.get_instance.return_value = 0
++        control_list = Mock()
++        control_list.__len__ = Mock(return_value=1)
++        control_list.__iter__ = Mock(return_value=iter([control]))
++        control_list.is_any_value.return_value = unlocked
++        return control_list
++
++    def _set_controls(self, pin_unlocked: bool, tx_unlocked: bool, pin_reg: int = 0x2000, tx_reg: int = 0x2000) -> Tuple[Mock, Mock]:
++        pin_lock = self._make_control_list(pin_unlocked, 'PADCFGLOCK_GPP_B', pin_reg)
++        tx_pin_lock = self._make_control_list(tx_unlocked, 'PADCFGLOCKTX_GPP_B', tx_reg)
++        controls = {'PltrstGpioPin': pin_lock, 'PltrstGpioPinTx': tx_pin_lock}
++        self.module.cs.control.get_list_by_name.side_effect = controls.get
++        return pin_lock, tx_pin_lock
++
++    def _set_parser_controls(self, pin_reg: int, tx_reg: int) -> Tuple[ObjList, ObjList]:
++        pin_lock = ObjList([CONTROLHelper({'name': 'PltrstGpioPin', 'register': 'PADCFGLOCK_GPP_B', 'field': 'PLTRST'},
++                                          self._make_register('PADCFGLOCK_GPP_B', pin_reg))])
++        tx_pin_lock = ObjList([CONTROLHelper({'name': 'PltrstGpioPinTx', 'register': 'PADCFGLOCKTX_GPP_B', 'field': 'PLTRST'},
++                                             self._make_register('PADCFGLOCKTX_GPP_B', tx_reg))])
++        controls = {'PltrstGpioPin': pin_lock, 'PltrstGpioPinTx': tx_pin_lock}
++        self.module.cs.control.get_list_by_name.side_effect = controls.get
++        return pin_lock, tx_pin_lock
++
++    def test_is_supported_when_both_controls_defined(self) -> None:
++        self.module.cs.control.is_defined.return_value = True
++
++        self.assertTrue(pltrst_gpio_lock.is_supported(self.module))
++        self.module.logger.log.assert_not_called()
++
++    def test_is_supported_when_tx_control_missing(self) -> None:
++        self.module.cs.control.is_defined.side_effect = lambda name: name == 'PltrstGpioPin'
++
++        self.assertFalse(pltrst_gpio_lock.is_supported(self.module))
++        self.assertEqual(self.module.res, ModuleResult.NOTAPPLICABLE)
++        self.module.logger.log.assert_called_once()
++
++    def test_check_passes_when_both_locked(self) -> None:
++        pin_lock, tx_pin_lock = self._set_controls(pin_unlocked=False, tx_unlocked=False)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.PASSED)
++        pin_lock.read_and_print.assert_called_once()
++        tx_pin_lock.read_and_print.assert_called_once()
++        self.module.logger.log_passed.assert_called_once()
++        self.module.result.setStatusBit.assert_not_called()
++
++    def test_check_fails_when_pin_unlocked(self) -> None:
++        self._set_controls(pin_unlocked=True, tx_unlocked=False)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.FAILED)
++        self.module.logger.log_failed.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.LOCKS)
++
++    def test_check_fails_when_tx_unlocked(self) -> None:
++        self._set_controls(pin_unlocked=False, tx_unlocked=True)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.FAILED)
++        self.module.logger.log_failed.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.LOCKS)
++
++    def test_check_errors_when_pin_list_empty(self) -> None:
++        _, tx_pin_lock = self._set_controls(pin_unlocked=False, tx_unlocked=False)
++        self.module.cs.control.get_list_by_name.side_effect = {'PltrstGpioPin': ObjList(), 'PltrstGpioPinTx': tx_pin_lock}.get
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        self.module.logger.log_error.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++        tx_pin_lock.read_and_print.assert_not_called()
++        self.module.logger.log_passed.assert_not_called()
++
++    def test_check_errors_when_tx_list_empty(self) -> None:
++        pin_lock, _ = self._set_controls(pin_unlocked=False, tx_unlocked=False)
++        self.module.cs.control.get_list_by_name.side_effect = {'PltrstGpioPin': pin_lock, 'PltrstGpioPinTx': ObjList()}.get
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        self.module.logger.log_error.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++        pin_lock.read_and_print.assert_not_called()
++        self.module.logger.log_passed.assert_not_called()
++
++    def test_check_errors_when_pin_register_reads_all_ones(self) -> None:
++        pin_lock, tx_pin_lock = self._set_controls(pin_unlocked=False, tx_unlocked=False, pin_reg=0xFFFFFFFF)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        pin_lock.read_and_print.assert_called_once()
++        tx_pin_lock.read_and_print.assert_called_once()
++        self.module.logger.log_error.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++        pin_lock.is_any_value.assert_not_called()
++        self.module.logger.log_passed.assert_not_called()
++
++    def test_check_errors_when_tx_register_reads_all_ones(self) -> None:
++        pin_lock, tx_pin_lock = self._set_controls(pin_unlocked=False, tx_unlocked=False, tx_reg=0xFFFFFFFF)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        self.module.logger.log_error.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++        tx_pin_lock.is_any_value.assert_not_called()
++        self.module.logger.log_passed.assert_not_called()
++
++    def test_check_passes_with_parser_controls(self) -> None:
++        self._set_parser_controls(pin_reg=0x2000, tx_reg=0x2000)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.PASSED)
++        self.module.logger.log_passed.assert_called_once()
++        self.module.result.setStatusBit.assert_not_called()
++
++    def test_check_fails_with_parser_controls_when_unlocked(self) -> None:
++        self._set_parser_controls(pin_reg=0x2000, tx_reg=0x0)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.FAILED)
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.LOCKS)
++
++    def test_check_errors_with_parser_controls_when_all_ones(self) -> None:
++        self._set_parser_controls(pin_reg=0xFFFFFFFF, tx_reg=0x2000)
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++
++    def test_check_errors_when_backing_register_not_found(self) -> None:
++        self._set_controls(pin_unlocked=False, tx_unlocked=False)
++        self.registers.clear()
++
++        self.assertEqual(pltrst_gpio_lock.check_pltrst_gpio_pin(self.module), ModuleResult.ERROR)
++        self.module.logger.log_error.assert_called_once()
++        self.module.result.setStatusBit.assert_called_once_with(self.module.result.status.ACCESS_RW)
++
++    def test_run_returns_result_code(self) -> None:
++        self.module.check_pltrst_gpio_pin.return_value = ModuleResult.PASSED
++        self.module.result.getReturnCode.return_value = ModuleResult.PASSED
++
++        self.assertEqual(pltrst_gpio_lock.run(self.module, []), ModuleResult.PASSED)
++        self.module.logger.start_test.assert_called_once()
++        self.module.result.getReturnCode.assert_called_once_with(ModuleResult.PASSED)
++
++
++if __name__ == '__main__':
++    unittest.main()
