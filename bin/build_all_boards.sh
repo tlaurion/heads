@@ -114,7 +114,8 @@ for board_dir in boards/*/; do
 
 	# Snapshot config/ before this build so pre-existing uncommitted changes
 	# are not attributed to the board built below.
-	config_before="$(git --no-pager status --porcelain -- config/ 2>/dev/null || true)"
+	config_before_rc=0
+	config_before="$(git --no-pager status --porcelain -- config/ 2>/dev/null)" || config_before_rc=$?
 
 	build_status=0
 	child_pid=""
@@ -167,9 +168,13 @@ for board_dir in boards/*/; do
 	elif grep -q 'INFO: config_sync completed for ' "$log"; then
 		sync_ran=1
 	fi
-	config_after="$(git --no-pager status --porcelain -- config/ 2>/dev/null || true)"
+	config_after_rc=0
+	config_after="$(git --no-pager status --porcelain -- config/ 2>/dev/null)" || config_after_rc=$?
 	config_changed=0
-	if [ "$config_after" != "$config_before" ]; then
+	if [ "$config_before_rc" -ne 0 ] || [ "$config_after_rc" -ne 0 ]; then
+		config_changed=1
+		echo "   WARN $board: git status (config/) failed; verification unknown" >&2
+	elif [ "$config_after" != "$config_before" ]; then
 		config_changed=1
 		echo "   WARN $board: config/ changed by build"
 		# Show only entries this build changed (present after, absent before).
@@ -231,8 +236,11 @@ echo
 echo "==========================================="
 echo " config/ after builds"
 echo "==========================================="
-config_status="$(git --no-pager status --porcelain -- config/ 2>/dev/null || true)"
-if [ -n "$config_status" ]; then
+config_status_rc=0
+config_status="$(git --no-pager status --porcelain -- config/ 2>/dev/null)" || config_status_rc=$?
+if [ "$config_status_rc" -ne 0 ]; then
+	echo "config/ status unknown: git status (config/) failed; cannot confirm committed configs match."
+elif [ -n "$config_status" ]; then
 	echo "These config files changed from the git-committed state:"
 	printf '%s\n' "$config_status" | while IFS= read -r line; do
 		[ -n "$line" ] || continue

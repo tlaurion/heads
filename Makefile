@@ -365,13 +365,19 @@ payload:
 # dirty config/ tree skips the sync entirely and warns instead.
 define maybe_config_sync_after_build =
 	@if [ -z "$(filter config_sync musl-cross-make payload validate_cbfs_ifd fix_cbfs_ifd,$(MAKECMDGOALS))" ] && [ "$(CONFIG_SYNC_SKIP_AUTO)" != "1" ]; then \
-		if [ -n "$$(git --no-pager status --porcelain -- config/ 2>/dev/null)" ]; then \
+		_git_status="$$(git --no-pager status --porcelain -- config/ 2>/dev/null)"; _git_rc=$$?; \
+		if [ $$_git_rc -ne 0 ]; then \
+			echo "WARN: git status (config/) failed (exit $$_git_rc); config_sync skipped (cleanliness unknown)." >&2; \
+		elif [ -n "$$_git_status" ]; then \
 			echo "WARN: config_sync skipped due to uncommitted config changes; review and commit them:" >&2; \
-			git --no-pager status --porcelain -- config/ >&2 || true; \
+			printf '%s\n' "$$_git_status" >&2; \
 		elif $(MAKE) BOARD=$(BOARD) CONFIG_SYNC_WARN=1 config_sync; then \
-			if [ -n "$$(git --no-pager status --porcelain -- config/ 2>/dev/null)" ]; then \
+			_git_status2="$$(git --no-pager status --porcelain -- config/ 2>/dev/null)"; _git_rc2=$$?; \
+			if [ $$_git_rc2 -ne 0 ]; then \
+				echo "WARN: git status (config/) failed after sync (exit $$_git_rc2); cannot confirm config/ agreement." >&2; \
+			elif [ -n "$$_git_status2" ]; then \
 				echo "WARN: config/ changed after build; review and commit regenerated files:" >&2; \
-				git --no-pager status --porcelain -- config/ >&2 || true; \
+				printf '%s\n' "$$_git_status2" >&2; \
 			fi; \
 			echo "INFO: config_sync completed for $(BOARD)"; \
 		else \
