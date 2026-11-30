@@ -52,7 +52,7 @@ chipsec-km_kernel_identity := $(build)/$(chipsec-km_dir)/.board-kernel
 # Kbuild writes chipsec.ko into the shared source tree. Refresh a
 # content-checked identity when switching boards/kernel configs so an older
 # module cannot be staged for a different kernel.
-$(chipsec-km_kernel_identity): FORCE
+$(chipsec-km_kernel_identity): $(build)/$(chipsec_dir)/.canary FORCE
 	@mkdir -p "$(dir $@)"
 	@printf '%s\n' '$(BOARD)' '$(linux_dir)' '$(LINUX_ARCH)' \
 		'$(linux_version)' '$(CROSS)' > "$@.tmp"

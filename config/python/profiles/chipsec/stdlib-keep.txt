@@ -15,11 +15,13 @@ contextlib
 copy
 copyreg
 csv
+ctypes
 dataclasses
 datetime
 decimal
 dis
 enum
+fcntl
 fnmatch
 functools
 gettext
@@ -49,6 +51,7 @@ signal
 socket
 string
 struct
+subprocess
 textwrap
 token
 tokenize

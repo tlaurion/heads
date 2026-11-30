@@ -136,7 +136,7 @@ modules for the selected board.
 
 | Declaration | Owner | Purpose | Validation |
 |---|---|---|---|
-| `<mod>_cpython_profiles` / `_cpython_profile` | module needing runtime profile | Adds profile delta (`config/python/profiles/<name>/`) | `make ... cpython_profile` stamp, board build |
+| `<mod>_cpython_profiles` / `_cpython_profile` | module needing runtime profile | Adds profile delta (`config/python/profiles/<name>/`) | `make ... cpython_test` stamp, board build |
 | `<mod>_cpython_build_required_stdlib` | module built against target CPython | Stdlib kept in INSTALL build tree only (not staged runtime) | module build, `cpython_smoke` |
 | `<mod>_cpython_build_required_dynload` | module built against target CPython | Dynload kept in INSTALL build tree only | module build, `cpython_smoke` |
 | `<mod>_cpython_depends` | module/profile owning an external capability | Adds CPython build-order dependencies (for example libffi/openssl/zlib); config gates come from `modules/<feature>.requires` | module configure/build |

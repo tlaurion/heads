@@ -11,9 +11,12 @@ encodings
 genericpath
 importlib
 io
+keyword
 linecache
 os
+operator
 posixpath
+reprlib
 site
 stat
 sysconfig

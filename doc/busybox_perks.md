@@ -51,10 +51,9 @@ that extension.
 BusyBox `blkdiscard [-o OFS] [-l LEN] [-s] DEVICE` discards sectors on a block
 device: `-o OFS` (byte offset, default 0), `-l LEN` (bytes to discard, default
 rest-of-device), `-s` (secure discard via `BLKSECDISCARD`). **Quirk:** BusyBox
-issues a single `BLKDISCARD` ioctl for the whole
-`[offset, length]` range and has no fallback loop to chunk oversized ranges (GNU
-`blkdiscard` splits large ranges and falls back to writing zeros on devices that
-do not support discard).
+issues a single `BLKDISCARD` ioctl for the whole `[offset, length]` range. GNU
+`blkdiscard` splits large ranges only with `--step` and writes zeros only with
+`--zeroout`; if `BLKDISCARD` fails, it exits with an error.
 
 ### blkid
 BusyBox `blkid` emits `TYPE="..."` only when `CONFIG_FEATURE_BLKID_TYPE=y`
@@ -312,7 +311,7 @@ report FIEMAP extent metadata.
 | `ps -uUSER -o ...` / `ps -pPID` | only `w/l/T` supported | read `/proc/<pid>/status` or `/proc/self/status` |
 | `#!/usr/bin/env sh` | `/usr/bin/env` absent | `#!/bin/sh` and invoke through `/bin/sh` |
 | `cp --reflink=always` | flag exists; filesystem may not support clones | probe/handle clone failure explicitly |
-| `sort -k N -u` | `-k1` key = field-to-EOL | `sort -k1,1 -u` (or `awk -F'|' '!seen[$1]++'`) |
+| `sort -k N -u` | `-k1` key = field-to-EOL | `sort -k1,1 -u` (or `awk -F'\|' '!seen[$1]++'`) |
 | `xxd -p` (plain hex) | Pads to 60 columns | `xxd -p | tr -d '\n '` |
 | `xxd -p -r` (reverse) | Input must be 60-column | `fold -w 60 | xxd -p -r` |
 | `cpio` trailing data | GNU exits 2 | `cpio ... 2>/dev/null || true` |
