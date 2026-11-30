@@ -5,7 +5,6 @@
 # modules/chipsec owns CONFIG_OPENSSL and chipsec_cpython_depends=openssl.
 # _uuid, bz2, lzma and readline stay disabled (traced but optional paths).
 *disabled*
-_ctypes
 _gdbm
 _sqlite3
 _ssl

@@ -133,7 +133,8 @@ python-zstd_cpython_build_required_stdlib := \
 	keyword ast dis opcode _opcode_metadata inspect dataclasses _colorize \
 	copy copyreg pickle _compat_pickle io pathlib glob fnmatch stat posixpath \
 	genericpath threading queue logging argparse shutil tempfile subprocess \
-	platform sysconfig _sysconfigdata__linux_x86_64-linux-musl
+	platform sysconfig _sysconfigdata__linux_x86_64-linux-musl \
+	locale signal selectors typing
 
 python-zstd_cpython_build_required_dynload := \
 	_hashlib _socket _opcode _struct _datetime math select _posixsubprocess fcntl array zlib
