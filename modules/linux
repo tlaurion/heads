@@ -184,7 +184,6 @@ endif
 # files can leak into modules.cpio across builds.
 #
 linux_module_staging_dir := $(shell mktemp -d)
-FOO := $(shell mkdir -p "$(linux_module_staging_dir)/lib/modules")
 
 define linux_module =
 

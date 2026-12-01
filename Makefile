@@ -1034,6 +1034,7 @@ $(foreach entry,$(modules_files),\
 $(build)/$(initrd_dir)/modules.cpio: $(module_initrd_files) $(modules_depends) FORCE
 	$(call do-cpio,$@,$(initrd_modules_dir))
 	@$(RM) -rf "$(initrd_modules_dir)"
+	@$(RM) -rf "$(linux_module_staging_dir)"
 
 # --- TOOLS.CPIO STAGING (path-preserving libraries) ---
 
