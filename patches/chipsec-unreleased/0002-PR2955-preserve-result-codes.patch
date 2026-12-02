@@ -1,0 +1,217 @@
+From 3a9b1fc4120b890f287b7980051431f053eecb40 Mon Sep 17 00:00:00 2001
+From: Isaac Thor <37605399+codethor0@users.noreply.github.com>
+Date: Thu, 26 Nov 2026 16:34:51 -0600
+Subject: [PATCH] Preserve result codes in return-code JSON output
+
+In return-code mode (-rc), modules that are not applicable or that
+only report information are labelled "Passed", and the JSON report
+contained only that label. The JSON output could therefore not
+distinguish an unsupported or informational module from a check that
+succeeded, although the CSV report already carries the return code.
+
+Add a "code" field, formatted as in the CSV report, to each JSON
+record when -rc is used. Legacy-mode JSON output is unchanged, and
+result deltas still compare only the "result" label, so reports with
+and without "code" can be compared.
+
+Add tests that run synthetic modules through ChipsecMain for passed,
+not-applicable, information, archived, error and failed outcomes in
+both modes, and that check delta handling across old and new reports.
+Document the field in Running-Chipsec.rst.
+
+Signed-off-by: Isaac Thor <37605399+codethor0@users.noreply.github.com>
+---
+ chipsec/testcase.py                   |   9 ++-
+ docs/sphinx/usage/Running-Chipsec.rst |  14 ++++
+ tests/software/test_main.py           | 103 +++++++++++++++++++++++++-
+ 3 files changed, 122 insertions(+), 4 deletions(-)
+
+diff --git a/chipsec/testcase.py b/chipsec/testcase.py
+index 2c38e59c87..b62db1e9f7 100644
+--- a/chipsec/testcase.py
++++ b/chipsec/testcase.py
+@@ -103,6 +103,8 @@ def end_module(self, result: str, result_code: int, arg: str) -> None:
+ 
+ 
+ class ChipsecResults:
++    _json_include_code = False
++
+     def __init__(self):
+         self.test_cases = []
+         self.properties = None
+@@ -145,7 +147,7 @@ def set_time(self, pTime: Optional[float] = None) -> None:
+             else:
+                 self.time = self.test_cases[0].time
+ 
+-    def get_results(self) -> Dict[str, int]:
++    def get_results(self) -> Dict[str, Dict[str, str]]:
+         results = {}
+         for test in self.test_cases:
+             results[test.name] = {'result': test.result}
+@@ -176,6 +178,9 @@ def json_summary(self) -> str:
+ 
+     def json_full(self) -> str:
+         summary = self.get_results()
++        if self._json_include_code:
++            for test in self.test_cases:
++                summary[test.name]['code'] = test.get_fields()['code']
+         js = json.dumps(summary, sort_keys=False, indent=2, separators=(',', ': '))
+         return js
+ 
+@@ -321,6 +326,8 @@ def get_return_code(self) -> int:
+         return ExitCode.OK
+ 
+ class ReturnCodeResults(ChipsecResults):
++    _json_include_code = True
++
+     def print_summary(self, runtime: Optional[float] = None) -> None:
+         summary = self.order_summary()
+         filler = '*' * 27
+diff --git a/docs/sphinx/usage/Running-Chipsec.rst b/docs/sphinx/usage/Running-Chipsec.rst
+index 3d5b66f87f..d270b16295 100644
+--- a/docs/sphinx/usage/Running-Chipsec.rst
++++ b/docs/sphinx/usage/Running-Chipsec.rst
+@@ -98,6 +98,20 @@ chipsec_main options
+      --skip_config                       Skip configuration and driver loading
+      -nl                                 Chipsec won't save logs automatically
+ 
++JSON results
++------------
++
++``--json`` writes a ``result`` label for each module. With return-code mode
++(``-rc``), each record also includes ``code``, the module's hexadecimal return
++code in the same format as the CSV report. The upper 32 bits encode the
++status. A zero status indicates success. Use the status bits to distinguish
++an unsupported module or an informational result from a successful check
++when their ``result`` labels are all ``Passed``.
++
++Older JSON reports may only contain ``result`` even if generated with ``-rc``.
++``--deltas`` compares ``result`` labels and accepts reports with or without
++the ``code`` field.
++
+ chipsec_util options
+ --------------------
+ 
+diff --git a/tests/software/test_main.py b/tests/software/test_main.py
+index 6a6155492b..a8ed87d185 100644
+--- a/tests/software/test_main.py
++++ b/tests/software/test_main.py
+@@ -17,12 +17,20 @@
+ #
+ #
+ 
++import json
+ import unittest
+-from unittest.mock import patch
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from types import SimpleNamespace
++from typing import Optional, Tuple
++from unittest.mock import Mock, patch
+ 
+ import chipsec_main
+-from chipsec.testcase import ExitCode
+ from chipsec.library import module_helper
++from chipsec.library.returncode import ModuleResult, ReturnCode
++from chipsec.module import Module
++from chipsec.module_common import BaseModule
++from chipsec.testcase import ExitCode
+ 
+ 
+ class TestChipsecMain(unittest.TestCase):
+@@ -70,4 +78,93 @@ def test_print_modules_one_module(self, logger_mock):
+     def test_chipsec_main_print_modules(self, print_modules_mock):
+         list_module_option = ['-lm']
+         chipsec_main.parse_args(list_module_option)
+-        self.assertTrue(print_modules_mock.called)
+\ No newline at end of file
++        self.assertTrue(print_modules_mock.called)
++
++
++class TestChipsecJsonReporting(unittest.TestCase):
++    MODULE_NAME = 'synthetic.check'
++    MODULE_ID = 0x1234567
++    CASES = (
++        (ModuleResult.PASSED, ReturnCode.status.SUCCESS, 'Passed', 'Passed', ExitCode.OK),
++        (ModuleResult.NOTAPPLICABLE, ReturnCode.status.NOT_APPLICABLE,
++         'Passed', 'NotApplicable', ExitCode.NOTAPPLICABLE),
++        (ModuleResult.INFORMATION, ReturnCode.status.INFORMATION, 'Passed', 'Information', ExitCode.INFORMATION),
++        (ModuleResult.ARCHIVED, ReturnCode.status.ARCHIVED, 'Archived', 'Archived', ExitCode.ARCHIVED),
++        (ModuleResult.ERROR, ReturnCode.status.ACCESS_RW, 'Failed', 'Error', ExitCode.ERROR),
++        (ModuleResult.FAILED, ReturnCode.status.LOCKS, 'Failed', 'Failed', ExitCode.FAIL),
++    )
++
++    def run_report(self, outcome: ModuleResult, status: ReturnCode.status,
++                   return_codes: bool, previous: Optional[Path] = None) -> Tuple[int, str]:
++        cs = Mock(using_return_codes=False)
++        cs.Cfg.get_supported_platforms.return_value = []
++        cs.Cfg.get_supported_pchs.return_value = []
++        check = Mock(spec=BaseModule)
++        check.result = ReturnCode(cs)
++        check.is_supported.return_value = outcome != ModuleResult.NOTAPPLICABLE
++
++        def run_check(_args):
++            if status != ReturnCode.status.SUCCESS:
++                check.result.setStatusBit(status)
++            return check.result.getReturnCode(outcome, False)
++
++        check.run.side_effect = run_check
++        module = Module(self.MODULE_NAME)
++        module.mod_obj = check
++        tags = ['ARCHIVED'] if outcome == ModuleResult.ARCHIVED else []
++        module.module = SimpleNamespace(TAGS=[], METADATA_TAGS=tags)
++
++        with TemporaryDirectory() as temp_dir:
++            report_path = Path(temp_dir) / 'report.json'
++            args = ['-nl', '--no_time', '--json', str(report_path)]
++            if return_codes:
++                args.append('-rc')
++            if previous is not None:
++                args.extend(['--deltas', str(previous)])
++            with patch('chipsec_main.chipset.cs', return_value=cs):
++                switches = chipsec_main.parse_args(args)
++                assert switches is not None
++                app = chipsec_main.ChipsecMain(switches, args)
++            app.Loaded_Modules.append((module, []))
++            with patch.object(module, 'do_import', return_value=True), \
++                    patch.object(module, 'get_module_id', return_value=self.MODULE_ID), \
++                    patch.object(app, 'properties', return_value={}):
++                exit_code = app.run_loaded_modules()
++            if outcome in (ModuleResult.NOTAPPLICABLE, ModuleResult.ARCHIVED):
++                check.run.assert_not_called()
++            else:
++                check.run.assert_called_once()
++            return exit_code, report_path.read_text(encoding='utf-8')
++
++    def test_return_code_json_preserves_module_status(self):
++        for outcome, status, label, _, _ in self.CASES:
++            with self.subTest(outcome=outcome):
++                exit_code, report = self.run_report(outcome, status, return_codes=True)
++                self.assertEqual(exit_code >> 32, status.value[0])
++                expected_id = 0 if outcome == ModuleResult.ARCHIVED else self.MODULE_ID
++                self.assertEqual(exit_code & 0xFFFFFFFF, expected_id << 4)
++                self.assertEqual(json.loads(report), {
++                    self.MODULE_NAME: {'result': label, 'code': f'0x{exit_code:016X}'},
++                })
++
++    def test_legacy_json_keeps_result_labels_and_exit_codes(self):
++        for outcome, status, _, label, expected_exit_code in self.CASES:
++            with self.subTest(outcome=outcome):
++                exit_code, report = self.run_report(outcome, status, return_codes=False)
++                self.assertEqual(exit_code, expected_exit_code)
++                self.assertEqual(json.loads(report), {self.MODULE_NAME: {'result': label}})
++
++    def test_return_code_json_accepts_old_and_new_delta_input(self):
++        with TemporaryDirectory() as temp_dir:
++            previous = Path(temp_dir) / 'previous.json'
++            previous.write_text(json.dumps({self.MODULE_NAME: {'result': 'Failed'}}), encoding='utf-8')
++            with patch('chipsec.library.result_deltas.display_deltas') as display_deltas:
++                _, report = self.run_report(ModuleResult.PASSED, ReturnCode.status.SUCCESS, True, previous)
++                self.assertEqual(display_deltas.call_args[0][0], {
++                    self.MODULE_NAME: {'previous': 'Failed', 'current': 'Passed'},
++                })
++            previous.write_text(report, encoding='utf-8')
++            with patch('chipsec.library.result_deltas.display_deltas') as display_deltas:
++                _, repeated = self.run_report(ModuleResult.PASSED, ReturnCode.status.SUCCESS, True, previous)
++                self.assertEqual(display_deltas.call_args[0][0], {})
++            self.assertEqual(report, repeated)
