@@ -105,4 +105,4 @@ fetch "$GNU_BASE/mpc/"		"$(component_archive mpc "$V_MPC")"		"$(cut -d' ' -f1 "$
 fetch "$GNU_BASE/mpfr/"		"$(component_archive mpfr "$V_MPFR")"		"$(cut -d' ' -f1 "$MCM_DIR/hashes/$(component_archive mpfr "$V_MPFR").sha1")"
 # musl and Linux headers come from non-GNU hosts.
 fetch "https://musl.libc.org/releases/"	"$(component_archive musl "$V_MUSL")"	"$(cut -d' ' -f1 "$MCM_DIR/hashes/$(component_archive musl "$V_MUSL").sha1")"
-fetch "https://ftp.barfooze.de/pub/sabotage/tarballs/"	"$(component_archive linux "$V_LINUX")"	"$(cut -d' ' -f1 "$MCM_DIR/hashes/$(component_archive linux "$V_LINUX").sha1")"
+fetch "http://ftp.barfooze.de/pub/sabotage/tarballs/"	"$(component_archive linux "$V_LINUX")"	"$(cut -d' ' -f1 "$MCM_DIR/hashes/$(component_archive linux "$V_LINUX").sha1")"

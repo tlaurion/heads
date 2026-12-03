@@ -7,7 +7,7 @@ See also: [architecture.md](architecture.md), [boot-process.md](boot-process.md)
 
 ---
 
-## tpmr — unified TPM abstraction
+## tpmr  -  unified TPM abstraction
 
 `initrd/bin/tpmr.sh` is a shell script wrapper that presents a single interface
 over both TPM 1.2 (`tpm` / `trousers`) and TPM 2.0 (`tpm2-tools`). All Heads
@@ -50,19 +50,19 @@ optional coreboot measured-boot features. Coreboot supports several modes:
 
 | coreboot mode | PCRs used | Status in Heads |
 | --- | --- | --- |
-| SRTM (Static Root of Trust for Measurement) | PCR 2 (`CONFIG_PCR_SRTM=2`) | **Active on TPM boards with measured boot — current coreboot uses `CONFIG_TPM_MEASURED_BOOT=y`; older forks (KGPE-D16, Librem L1UM) use the legacy `CONFIG_TPM_INIT=y`** |
+| SRTM (Static Root of Trust for Measurement) | PCR 2 (`CONFIG_PCR_SRTM=2`) | **Active on TPM boards with measured boot  -  current coreboot uses `CONFIG_TPM_MEASURED_BOOT=y`; older forks (Librem L1UM) use the legacy `CONFIG_TPM_INIT=y`** |
 | Boot mode measurement | PCR 1 (`CONFIG_PCR_BOOT_MODE=1`) | Not enabled |
 | Hardware ID measurement | PCR 1 (`CONFIG_PCR_HWID=1`) | Not enabled |
-| Runtime data | PCR 3 (`CONFIG_PCR_RUNTIME_DATA=3`) | Not enabled — `CONFIG_TPM_MEASURE_MRC_CACHE` is off and `CONFIG_TPM_MEASURED_BOOT_RUNTIME_DATA` is empty, so PCR 3 stays zero |
+| Runtime data | PCR 3 (`CONFIG_PCR_RUNTIME_DATA=3`) | Not enabled  -  `CONFIG_TPM_MEASURE_MRC_CACHE` is off and `CONFIG_TPM_MEASURED_BOOT_RUNTIME_DATA` is empty, so PCR 3 stays zero |
 | Firmware version | PCR 10 (`CONFIG_PCR_FW_VER=10`) | Not enabled |
 
 ### Root of Trust and SRTM chain
 
 Coreboot's measured boot establishes a **Core Root of Trust for Measurement
-(CRTM)**. When the CRTM executes only once per power cycle — as it does on all
-Heads boards — this is a **Static CRTM (S-CRTM)**, creating an SRTM chain.
+(CRTM)**. When the CRTM executes only once per power cycle  -  as it does on all
+Heads boards  -  this is a **Static CRTM (S-CRTM)**, creating an SRTM chain.
 
-The **bootblock** (IBB — Initial Boot Block) is the S-CRTM: the first code
+The **bootblock** (IBB  -  Initial Boot Block) is the S-CRTM: the first code
 executed by the CPU after reset, directly from SPI flash. Its integrity is
 guaranteed by hardware write-protection of the flash, not by a prior measurement.
 Measured boot is independent of vboot and does not require vboot to be enabled.
@@ -87,7 +87,7 @@ bootblock → romstage → ramstage → Heads Linux kernel + initrd (payload)
 ```
 
 The gap between first measurement (bootblock, preram log) and first TPM hardware
-extend (ramstage) is covered by hardware write-protection of the SPI flash — the
+extend (ramstage) is covered by hardware write-protection of the SPI flash  -  the
 contents of stages measured before TPM init cannot change without physical flash
 access. The bootblock remains the S-CRTM; the TPM hardware just begins recording later.
 
@@ -101,16 +101,15 @@ PCRs 0, 1, and 3 are read live at seal time and are normally zero.
 #### Boards with different or absent coreboot measured boot
 
 `CONFIG_TPM_MEASURED_BOOT` is the config key used in current coreboot versions.
-Older coreboot releases (notably 4.11, used by KGPE-D16 and some Librem server
+Older coreboot releases (notably 4.11, used by some Librem server
 boards) used `CONFIG_TPM_INIT=y` before this key existed. The absence of
 `CONFIG_TPM_MEASURED_BOOT` in an older-coreboot config does not automatically
-mean measured boot is absent — it may use the older naming.
+mean measured boot is absent  -  it may use the older naming.
 
 Notable exceptions from the standard SRTM path:
 
 | Board family | coreboot fork/version | TPM situation | Notes |
 | --- | --- | --- | --- |
-| KGPE-D16 server/workstation variants | 4.11 (unmaintained) | `CONFIG_TPM_INIT=y` (old key); no `CONFIG_TPM_MEASURED_BOOT` | Pre-dates the current measured boot config naming |
 | ThinkPad T520 | 4.22.01 (unmaintained) | `CONFIG_TPM_INIT_RAMSTAGE=y` but `CONFIG_TPM_MEASURED_BOOT` explicitly not set | TPM initialized but SRTM measurements disabled |
 | Librem l1um (original) | purism fork (unmaintained) | `CONFIG_TPM_INIT=y` (old key); no `CONFIG_TPM_MEASURED_BOOT` | Purism fork; pre-dates current measured boot naming |
 | Librem Mini, Librem Mini v2, Librem 11 | purism fork (maintained) | `CONFIG_NO_TPM=y` | No TPM hardware; falls back to ROM-hash HOTP mode (see below) |
@@ -124,21 +123,21 @@ write-protection of the flash and GPG-signed `/boot`.
 
 On boards with no TPM hardware, Heads uses ROM-hash HOTP as the sole
 attestation mechanism. See
-[security-model.md — HOTP on boards without a TPM](security-model.md#hotp-on-boards-without-a-tpm-rom-hash-mode)
+[security-model.md  -  HOTP on boards without a TPM](security-model.md#hotp-on-boards-without-a-tpm-rom-hash-mode)
 for the mechanism and its known limitations.
 
 #### S-CRTM hardening (external hardware RoT)
 
 The software S-CRTM (bootblock measuring itself) has a known limitation: the
-IBB is self-referential — it asserts its own integrity. To address this,
+IBB is self-referential  -  it asserts its own integrity. To address this,
 processor vendors provide external RoT mechanisms that validate the IBB via
 hardware before execution:
 
-- **Intel BootGuard** — validates the IBB against a signed manifest fused into
+- **Intel BootGuard**  -  validates the IBB against a signed manifest fused into
   the CPU/PCH at reset. On the legacy Intel TXT path the IBB is the CBFS file
   or files referenced by FIT type 7; on CBnT boards coreboot does not use FIT
   type 7 for the IBB and the digest comes from the signed Boot Policy Manifest
-- **AMD Hardware Validated Boot (HVB)** — equivalent AMD mechanism
+- **AMD Hardware Validated Boot (HVB)**  -  equivalent AMD mechanism
 
 These are hardware features of the platform, not coreboot configuration choices.
 Where a board's CPU supports BootGuard or HVB, that hardware layer validates the
@@ -148,8 +147,8 @@ see [PCR assignments](#pcr-assignments) for what is measured and when.
 
 #### Intel TXT path (OptiPlex 7019/9010 TXT only)
 
-One board — the Dell OptiPlex configured with Intel Trusted Execution Technology
-(`CONFIG_INTEL_TXT=y`, `CONFIG_TPM_MEASURED_BOOT_INIT_BOOTBLOCK=y`) — initializes
+One board  -  the Dell OptiPlex configured with Intel Trusted Execution Technology
+(`CONFIG_INTEL_TXT=y`, `CONFIG_TPM_MEASURED_BOOT_INIT_BOOTBLOCK=y`)  -  initializes
 the TPM in the bootblock itself, closing the gap described above: the IBB measures
 itself and then each subsequent stage, so measurements begin at the very first
 stage. It also enables a **Dynamic Root of Trust for Measurement (DRTM)** path
@@ -159,14 +158,14 @@ unchanged; the TXT mechanism adds the DRTM capability on top of it.
 
 | PCR | Extended by | Content |
 | --- | --- | --- |
-| 0 | unused by Heads | Read live at seal time — normally zero; a BootGuard measurement lands in PCR 0 only when the platform is provisioned with a boot profile that includes measurement |
-| 1 | unused by Heads | Read live at seal time — normally zero; coreboot's boot mode and HWID measurement features are not enabled |
+| 0 | unused by Heads | Read live at seal time  -  normally zero; a BootGuard measurement lands in PCR 0 only when the platform is provisioned with a boot profile that includes measurement |
+| 1 | unused by Heads | Read live at seal time  -  normally zero; coreboot's boot mode and HWID measurement features are not enabled |
 | 2 | coreboot SRTM | Boot block, ROM stage, RAM stage, Heads Linux kernel + initrd (payload), plus other loaded CBFS files (`bootsplash.jpg`, `fallback/*`) |
-| 3 | unused by Heads | Read live at seal time — normally zero; MRC cache runtime measurement is disabled |
+| 3 | unused by Heads | Read live at seal time  -  normally zero; MRC cache runtime measurement is disabled |
 | 4 | Heads (`usb-init.sh`, `kexec-insert-key.sh`, `kexec-select-boot.sh`, `initrd/etc/functions.sh`) | Boot path: `"usb"` on USB boot, `"generic"` on normal boot (after the DUK is unsealed, to block further unsealing), `"recovery"` on entering the recovery shell. Sealing records the value before any of these extensions |
 | 5 | Heads `insmod` wrapper | Each loaded kernel module: parameters + binary content (default `MODULE_PCR=5`) |
 | 6 | Heads `qubes-measure-luks.sh` | LUKS header dump for each encrypted drive |
-| 7 | Heads `cbfs-init.sh`, `uefi-init.sh` | Each CBFS/UEFI file: filename then content (default `CONFIG_PCR=7`) — covers `config.user`, GPG keyring, user CBFS files, not UEFI Secure Boot state |
+| 7 | Heads `cbfs-init.sh`, `uefi-init.sh` | Each CBFS/UEFI file: filename then content (default `CONFIG_PCR=7`)  -  covers `config.user`, GPG keyring, user CBFS files, not UEFI Secure Boot state |
 
 PCRs 0 through 3 are read at seal time and included in sealing policies. PCRs 1
 and 3 are zero while their coreboot features stay disabled. PCR 0 is normally
@@ -192,7 +191,7 @@ Startup ACM, and coreboot's role) are described in
 
 ### Sealing policies
 
-#### LUKS Disk Unlock Key (DUK) — kexec-seal-key
+#### LUKS Disk Unlock Key (DUK)  -  kexec-seal-key
 
 The DUK is a 128-byte random key generated from `/dev/urandom` (1024 bits of
 entropy). This brute-force space ($2^{1024}$) is vastly larger than practical
@@ -223,7 +222,7 @@ PCR 6 is pre-computed: `calcfuturepcr 6 /tmp/luksDump.txt` replays the
 LUKS header extension to compute the expected post-measurement value. If
 the LUKS header changes (key slot added/removed), the DUK unseal fails.
 
-#### TOTP/HOTP secret — seal-totp
+#### TOTP/HOTP secret  -  seal-totp
 
 | PCR | Included | Reason |
 | --- | --- | --- |
@@ -257,7 +256,7 @@ Heads extension.
 
 When a recovery shell is entered, `initrd/etc/functions.sh` extends PCR 4 with
 the string `"recovery"`. This permanently invalidates TOTP and LUKS DUK
-unsealing for the rest of the boot session — the TPM will refuse to unseal
+unsealing for the rest of the boot session  -  the TPM will refuse to unseal
 secrets that were sealed against the PCR 4 value from before any Heads extension.
 
 ### TPM event log
@@ -331,14 +330,14 @@ generated range also overlaps the TPM manufacturer and platform manufacturer
 ranges (`0x01000000` through `0x017FFFFF`) and the TCG/global range
 (`0x01C00000` through `0x01FFFFFF`). The TPM does not enforce these allocation
 ranges, so an index authorized by the owner but outside the owner range is
-normally accepted — but it can collide with an index provisioned by the
+normally accepted  -  but it can collide with an index provisioned by the
 manufacturer or by the TCG; if that index already exists, creation fails with
 `TPM_RC_NV_DEFINED` (`TPM_RC_NV_SPACE` if NV space is exhausted).
 
 References:
 
-- TCG, [Registry of Reserved TPM 2.0 Handles and Localities](https://trustedcomputinggroup.org/wp-content/uploads/Registry-Of-Reserved-TPM2-Handles-And-Localities-Version-1.2-Revision-0.91_8September2023.pdf) — NV index ranges; "The TPM does not enforce the conventional usage of NV indices".
-- TCG, [TPM 2.0 Part 3: Commands](https://trustedcomputinggroup.org/wp-content/uploads/TCG_TPM2_r1p64_Part3_Commands_code_15may2021.pdf), §31.3 `TPM2_NV_DefineSpace` — error codes.
+- TCG, [Registry of Reserved TPM 2.0 Handles and Localities](https://trustedcomputinggroup.org/wp-content/uploads/Registry-Of-Reserved-TPM2-Handles-And-Localities-Version-1.2-Revision-0.91_8September2023.pdf)  -  NV index ranges; "The TPM does not enforce the conventional usage of NV indices".
+- TCG, [TPM 2.0 Part 3: Commands](https://trustedcomputinggroup.org/wp-content/uploads/TCG_TPM2_r1p64_Part3_Commands_code_15may2021.pdf), §31.3 `TPM2_NV_DefineSpace`  -  error codes.
 
 ### Counter state file
 
@@ -371,7 +370,7 @@ Failure conditions and their diagnostic messages:
 | TPM2: counter attributes empty or unreadable | "TPM counter policy is corrupted." |
 
 The exact diagnostic message from `fail_preflight` is shown directly in the
-error dialog — **not** a vague paraphrase. This tells the user and any support
+error dialog  -  **not** a vague paraphrase. This tells the user and any support
 context exactly which condition was detected. The action guidance ("Reset TPM
 from GUI...") is stripped from the dialog since the menu already offers those
 options.
@@ -392,7 +391,7 @@ exit status of `tee` (always 0), not `tpmr.sh`. See
 TPM1 rollback counters use **empty auth** (`SHA1("")`) per the TCG
 specification (TPM Main Spec Part 3: `TPM_CreateCounter` uses owner
 auth `-pwdo`, but `TPM_IncrementCounter` uses the counter's own
-authData — not the owner password).
+authData  -  not the owner password).
 
 A regression in PR #2068 changed `increment_tpm_counter` from
 hardcoded `-pwdc ''` to `-pwdc "${tpm_passphrase:-}"` (owner
@@ -415,7 +414,7 @@ The fix (PR #2117):
   increment counters with `-pwdc ''` instead of owner passphrase.
 - `oem-factory-reset.sh`: uses `-pwdc ''` for counter creation.
 
-TPM2 counters are unaffected — they still require owner auth for
+TPM2 counters are unaffected  -  they still require owner auth for
 `tpm2 nvincrement`.
 
 ---
@@ -482,7 +481,7 @@ To verify that a new board's coreboot config matches the expected RoT:
 | --- | --- | --- |
 | PCR hash | SHA-1 (20 bytes) | SHA-256 (32 bytes) |
 | Sealing | `tpm sealfile2 -ix <pcr> <hash> ...` (specify PCRs and expected values) | `tpm2 nvdefine` + policy session |
-| Unsealing | `tpm unsealfile` (no PCR args — TPM enforces from baked blob) | `tpm2 unseal` with policy session |
+| Unsealing | `tpm unsealfile` (no PCR args  -  TPM enforces from baked blob) | `tpm2 unseal` with policy session |
 | Counter | `tpm counter_create`, `counter_read`, `counter_increment` | `tpm2 nvdefine`, `nvread`, `nvincrement` |
 | Auth sessions | Not used | Required for policy-based unseal |
 | `kexec_finalize` | Does nothing | Flushes sessions and locks the platform hierarchy; does not extend PCRs |
@@ -490,7 +489,7 @@ To verify that a new board's coreboot config matches the expected RoT:
 
 ---
 
-## CR50 TPM (Google) — command limitations
+## CR50 TPM (Google)  -  command limitations
 
 Google's CR50 is a microcontroller-based TPM 2.0 implementation used on
 Chromebooks and ChromeOS-derived devices (e.g. Kano). It implements a
