@@ -29,7 +29,10 @@ A typical non-Talos x86 coreboot build produces:
 
 The common x86 `.zip` rule is disabled only for `CONFIG_LEGACY_FLASH=y`
 and the Talos II path.  Board-specific split/blob/QEMU behavior does not by
-itself disable the common ZIP rule.  `logs.tar.gz` is not in this local-output
+itself disable the common ZIP rule.  For split-ROM boards (`split_8mb4mb`),
+the hash/size manifests always gain bottom/top ROM entries when those targets
+build, ordered before the ZIP snapshot so the packaged `hashes.txt` is
+deterministic.  `logs.tar.gz` is not in this local-output
 table: CircleCI's shared
 `build_board` command creates it on every build and stores the board output
 directory as a CI artifact.
@@ -151,50 +154,86 @@ filenames.  The Talos `ppc_tgz` target has its own `heads-` prefix convention.
 
 ## Size and hash manifest semantics
 
-`build/<arch>/<board>/hashes.txt` and `sizes.txt` are measurement records for
-the current `make` invocation.  At Makefile parse time,
-`BOARD_LOG := $(shell ...)` writes a fresh build metadata header to both files
-before recipes are considered.  Measurement recipes then append their records
-when they execute.
+`build/<arch>/<board>/hashes.txt` and `sizes.txt` are rule-dependent measurement
+records for the current `make` invocation, not complete manifests.
 
-- These are rule-dependent records, not complete manifests: only explicit
-  measurement recipes append rows.  Components rebuilt through `do-cpio` receive
-  an archive row plus per-file sections for their staging directory.  Static
-  `dev.cpio`, a direct empty `board.cpio`, and directly generated `u-root.cpio`
-  receive neither an independent row nor per-file sections here.
-- `sizes.txt` uses `stat -c '%8s:%n'`: the logical byte length
-  and name, not the file's
-  allocated disk blocks, CBFS member size, flash-region use, or compressed
-  contribution to the ROM.
-- Every Makefile parse resets both files, including `make -n`, because the
-  `BOARD_LOG := $(shell ...)` assignment executes before recipe expansion.
-  Measurement recipes append as they execute, including FORCE-driven recipes
-  whose output bytes are unchanged.
+- **Parse-time reset:** `BOARD_LOG := $(shell ...)` writes a fresh metadata
+  header to both files at Makefile parse time, before recipes run.  The header
+  timestamp is not wall clock.  In a full clone it is the last commit that
+  touched `$(CONFIG)` (RFC-3339 seconds, UTC).  In a shallow clone,
+  `SOURCE_DATE_EPOCH` takes precedence over the git-derived timestamp when set
+  (the config's last commit may be the shallow boundary); if unset, the
+  boundary timestamp is used.  With no git (source tarball), it falls back to
+  `SOURCE_DATE_EPOCH`, then epoch 0.  Matching headers also require the same
+  recorded Git status (`clean`/`dirty`).  Measurement recipes append records as
+  they execute, including FORCE-driven recipes whose output bytes are unchanged.
+- **`compare-zip` exception:** `compare-zip`-only invocations preserve existing
+  manifests and skip initrd creation.  Any other goal in the same invocation,
+  including `make -n compare-zip <other-goal>`, resets them.
+- **Coverage caveat:** only explicit measurement recipes append rows.  `do-cpio`
+  components receive an archive row plus per-file staging-directory sections;
+  static `dev.cpio`, a direct empty `board.cpio`, and directly generated
+  `u-root.cpio` receive neither.  A target can append a hash without a
+  corresponding size (the bundled ppc64 kernel is one current example), so do
+  not treat the files as strict one-to-one tables.
+- **Deterministic section order:** the cpio writers are serialized by
+  order-only prerequisites (kernel image → modules → tools → board → data
+  when present → heads), so parallel make cannot reorder their manifest
+  sections for a given commit.
+- **`payload` as a goal:** when `payload` is an explicit goal, its measurement
+  rows run after the cpio sections (`payload` depends on `initrd.cpio.xz`,
+  built from those components) and before the ZIP snapshot (order-only
+  prerequisite on the update-package target), so `hashes.txt` is independent
+  of goal order and job scheduling for a given goal set.
+- **`sizes.txt` format:** `stat -c '%8s:%n'` gives logical byte length and name,
+  not allocated disk blocks, CBFS member size, flash-region use, or compressed
+  ROM contribution.
 
-> **Dry-run warning:** `make -n` is not side-effect-free here.  Its parse still
-> resets `hashes.txt` and `sizes.txt`; because recipe measurement commands do not
-> run, the files can be left with only their new header.  A dry run or another
-> non-default target that executes no measurement recipe can leave header-only
-> manifests.  The existing ZIP is not rebuilt merely because these manifests
-> were reset, so a local `make -n` or non-ROM target can leave the current
+### `make compare-zip`
+
+```bash
+make BOARD=<board> compare-zip [ZIP=<update.zip>] [REF=<other.zip>] [IFD_PLATFORM=<name>]
+```
+
+Inspects one update ZIP, or compares two, without rebuilding anything.  With
+`ZIP` unset and `BOARD` set, the target defaults to the board's update package
+under `build/<arch>/<board>/` (`<basename>.zip`); with `REF` unset it inspects
+that single ZIP.  `make` exits non-zero when the ZIPs differ (see
+[zip-reproducibility.md](zip-reproducibility.md) for exit codes).  A
+`compare-zip`-only invocation sets `COMPARE_ZIP_ONLY=skip`, suppressing the
+parse-time hash/size manifest reset (and initrd creation) for that invocation.
+
+> **Dry-run / stale-ZIP warning:** `make -n` is not side-effect-free here.
+> Parse still resets `hashes.txt` and `sizes.txt` — except a plain
+> `make -n compare-zip`, which sets `COMPARE_ZIP_ONLY=skip` and does not reset
+> them; only the `make -n compare-zip <goal>` form (any additional goal present)
+> resets.  Measurement commands do not run, so the files can be left
+> header-only.  A non-default target that runs no
+> measurement recipe can do the same.  Resetting manifests does not rebuild an
+> existing update ZIP, so a local `make -n` or non-ROM target can leave current
 > manifests incomplete while an older ZIP and its copied `hashes.txt` remain.
 > CI deletes `*.rom` and `*.zip` before its default build to avoid that stale
 > package state.
-- Hash and size coverage is rule-dependent.  A target can append a hash without
-  a corresponding size (the bundled ppc64 kernel is one current example), so
-  do not treat the files as strict one-to-one tables.
 
-Do not add the constituent cpio sizes together and call the result a ROM
-payload measurement: compression, CBFS framing, and other ROM contents affect
-the final image.  The final ROM row is the logical size of that ROM file, not a
-report of how much of a particular SPI/IFD region is available.
+Do not add constituent cpio sizes together and call the result a ROM payload
+measurement: compression, CBFS framing, and other ROM contents affect the final
+image.  The final ROM row is the logical size of that ROM file, not a report of
+how much of a particular SPI/IFD region is available.
 
 An x86 update ZIP copies the current `hashes.txt` only when the ZIP recipe
-rebuilds the package.  Resetting the build-directory manifest alone does not
-invalidate or rewrite an already-existing ZIP.  Its `sha256sum.txt` covers the
-packaged ROM.  In the Talos II `.tgz`, `sha256sum.txt` covers the ROM,
-bootblock, and bundled Linux image.  These package checksums and the
-build-directory manifests have different scopes.
+rebuilds the package.  Its `sha256sum.txt` covers the packaged ROM.  Rebuilt ZIP
+member mtimes are pinned to the commit-derived epoch — full clone: latest commit
+that changed `$(CONFIG)`; shallow clone: `SOURCE_DATE_EPOCH` when set, else the
+shallow-boundary commit's time; no git: `SOURCE_DATE_EPOCH`, then epoch 0 —
+with modes normalized and extended-timestamp/uid-gid extra fields omitted
+(`zip -X` in UTC).  ZIP timestamps have 2-second precision.  A rebuilt package is
+byte-identical for a given board config and commit when packaged contents match,
+using the same `zip` implementation and, for tarball builds, the same fallback
+timestamp source.  In
+the Talos II `.tgz`, `sha256sum.txt` covers the ROM, bootblock, and bundled
+Linux image.  Package checksums and build-directory manifests have different
+scopes; for ZIP inspection details, see
+[zip-reproducibility.md](zip-reproducibility.md).
 
 ## Coreboot filename variables
 
