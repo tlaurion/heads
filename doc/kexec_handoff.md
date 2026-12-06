@@ -96,10 +96,12 @@ These boards skip the libgfxinit/FSP GOP path.  The display handoff chain
 | talos-2 | `CONFIG_NO_GFX_INIT=y` | `CONFIG_DRM_AST=y` | AST GPU initialized by kernel DRM driver; local VGA + BMC |
 | EOL_librem_l1um | `CONFIG_NO_GFX_INIT=y` | `CONFIG_DRM_I915=y` (no coreboot framebuffer) | No coreboot GPU init; kernel i915 driver may initialize the iGPU on supported silicon.  BMC/IPMI serial console is the primary/fallback display path.  EOL noted for lack of microcode updates against speculative execution vulns, not because unused |
 | librem_l1um_v2 | `CONFIG_NO_GFX_INIT=y` | `# CONFIG_DRM is not set` | No GPU init at any level; BMC/IPMI serial console only |
-| KGPE-D16 server | `CONFIG_MAINBOARD_DO_NATIVE_VGA_INIT=y` | `CONFIG_DRM_AST=y`, `CONFIG_VGA_CONSOLE=y` | AST GPU via native VGA init → VGA console → AST DRM → fbcon.  `generic-init.sh` (no GUI).  Dual console: BMC serial (`ttyS1`) + local VGA (`tty0`).  `CONFIG_FB_VESA=y` fallback |
+| KGPE-D16 server | `CONFIG_MAINBOARD_DO_NATIVE_VGA_INIT=y` | `CONFIG_DRM_AST=y`, `CONFIG_VGA_CONSOLE=y` | AST GPU via native VGA init → VGA console → AST DRM → fbcon.  `gui-init.sh` (generic-init.sh deprecated).  Dual console: BMC serial (`ttyS1`) + local VGA (`tty0`).  `CONFIG_FB_VESA=y` fallback |
 | KGPE-D16 server-whiptail | Same as server | Same as server | Same display path, but boots `gui-init.sh` with whiptail over **serial console** (`CONFIG_SLANG=y`, `CONFIG_NEWT=y`).  No fbwhiptail.  Console output to BMC serial only (`ttyS1`) |
 | KGPE-D16 workstation | `CONFIG_MAINBOARD_DO_NATIVE_VGA_INIT=y` | `CONFIG_DRM_AST=y` + `CONFIG_DRM_RADEON=y` + `CONFIG_DRM_AMDGPU=y` + `CONFIG_DRM_NOUVEAU=y` | ASUS AMD server with **external discrete GPU** (NVIDIA/AMD).  Boots `gui-init.sh` with `fbwhiptail` (`CONFIG_FBWHIPTAIL=y`).  Forces NVIDIA POST via `nouveau.config=NvForcePost=1`.  Console to local `tty0` |
 | KGPE-D16 workstation-usb_keyboard | Same as workstation | Same as workstation (same kernel config) | Same as workstation plus `CONFIG_USB_KEYBOARD_REQUIRED=y` |
+
+Note: `generic-init.sh` is deprecated; use `gui-init.sh` (with `CONFIG_SLANG=y`/`CONFIG_NEWT=y`) for new boards. Existing users of generic-init.sh should migrate.
 
 No `CB_TAG_FRAMEBUFFER` or `screen_info` on any KGPE-D16 variant — the coreboot
 framebuffer handoff to vesafb/vesadrm/simpledrm does not apply.

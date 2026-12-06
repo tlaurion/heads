@@ -459,7 +459,7 @@ workflows:
       # No fan-in -> no workspace collision.
 
       # 4.11 fork
-      # Downstream boards: (none — standalone)
+      # Downstream boards: (none  -  standalone)
       #- x86_coreboot:
       #    name: EOL_librem_l1um [seed:coreboot-4.11]
       #    target: EOL_librem_l1um
@@ -468,7 +468,68 @@ workflows:
       #    requires:
       #      - x86-musl-cross-make [cross compiler]
 
-      # 26.09 fork — builds coreboot-26.09 toolchain (the single x86 upstream seed)
+      # ── coreboot fam15h (AGESA 15h fork) ──────────────────────────────
+      # Downstream boards (all depend on the fam15h seed above):
+      # UNTESTED_kgpe-d16_workstation-tpm1 [seed], -tpm2, -usb_keyboard-tpm1/tpm2,
+      # -server-tpm1/tpm2, -server-whiptail-tpm1/tpm2
+      - x86_coreboot:
+          name: UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+          target: UNTESTED_kgpe-d16_workstation-tpm1
+          subcommand: ""
+          coreboot_dir: coreboot-15h
+          requires:
+            - x86-musl-cross-make [cross compiler]
+
+      - build:
+          name: UNTESTED_kgpe-d16_workstation-tpm2
+          target: UNTESTED_kgpe-d16_workstation-tpm2
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_workstation-usb_keyboard-tpm1
+          target: UNTESTED_kgpe-d16_workstation-usb_keyboard-tpm1
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_workstation-usb_keyboard-tpm2
+          target: UNTESTED_kgpe-d16_workstation-usb_keyboard-tpm2
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_server-tpm1
+          target: UNTESTED_kgpe-d16_server-tpm1
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_server-tpm2
+          target: UNTESTED_kgpe-d16_server-tpm2
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_server-whiptail-tpm1
+          target: UNTESTED_kgpe-d16_server-whiptail-tpm1
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      - build:
+          name: UNTESTED_kgpe-d16_server-whiptail-tpm2
+          target: UNTESTED_kgpe-d16_server-whiptail-tpm2
+          subcommand: ""
+          requires:
+            - UNTESTED_kgpe-d16_workstation-tpm1 [seed:coreboot-15h]
+
+      # 26.09 fork  -  builds coreboot-26.09 toolchain (the single x86 upstream seed)
       # Downstream boards: 33 board builds (32 below + EOL_x280-maximized above)
       - x86_coreboot:
           name: EOL_t480-hotp-maximized [seed:coreboot-26.09]
