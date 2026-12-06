@@ -88,8 +88,7 @@ to be silenced:
 * TPM rollback preflight
 * gate_reseal_with_integrity_report does not force investigation of errors,
 e.g. due to missing boot/ signatures.
-Note that `report_integrity_measurements` may still display error reports, but
-only when triggered by other errors such as a failing TOTP secret unseal.
+Note that `report_integrity_measurements` may still display error reports.
 
 By default, this config value is not set. On boards with a TPM users can set it
 to perform firmware verification with TOTP or HOTP and boot from USB (or an
