@@ -308,7 +308,10 @@ while true; do
 		;;
 	"i")
 		if [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" != "y" ]; then
-		  if [ "$CONFIG_RESTRICTED_BOOT" = "y" ]; then
+		  if [ "$CONFIG_TPM" != "y" ]; then
+        whiptail_error --title 'No TPM present' \
+          --msgbox "A boot device is required for boards without a TPM." 0 80
+      elif [ "$CONFIG_RESTRICTED_BOOT" = "y" ]; then
         whiptail_error --title 'Restricted Boot Active' \
           --msgbox "Disable Restricted Boot to enable Ignore Missing Boot Dev Mode." 0 80
 			elif (whiptail --title "Enable Ignore Missing Boot Dev Mode?" \
