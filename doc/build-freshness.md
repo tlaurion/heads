@@ -182,11 +182,9 @@ The build system uses file dependencies + FORCE for consistent output:
 | selected coreboot module `.build` (for example, `coreboot-25.09 .build`) | `$(LINUX_IMAGE_FILE)` (`bzImage` on x86, `zImage` on ppc64), `initrd.cpio.xz` |
 
 `hashes.txt` and `sizes.txt` are rule-dependent records, not complete
-manifests; only explicit measurement recipes append rows.  Components rebuilt
-through the `do-cpio` macro receive an archive row plus per-file sections for
-their staging directories.  Static `dev.cpio`, a direct empty `board.cpio`, and
-directly generated `u-root.cpio` receive neither an independent row nor per-file
-sections here.
+manifests; which recipes append rows and which archives receive no rows is
+stated canonically in
+[build-artifacts.md](build-artifacts.md#size-and-hash-manifest-semantics).
 
 **Key insight**: Using `$(shell find ...)` directly in prerequisites causes Make to evaluate the file list ONCE at parse time. Instead, we use variable assignment:
 ```makefile
@@ -258,12 +256,16 @@ or compare the recorded hashes as described in
 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-hotp -n
 ```
 
-> **Dry-run warning:** this command is not side-effect-free.  Every Makefile
-> parse executes `BOARD_LOG := $(shell ...)`, which resets `hashes.txt` and
-> `sizes.txt` before recipe expansion.  `make -n` does not run the measurement
-> recipes, so the manifests can be left header-only.  This does not rebuild or
-> update an existing ZIP's copied `hashes.txt`; CI deletes `*.rom` and `*.zip`
-> before its default build so the package is regenerated.
+> **Dry-run warning:** this command is not side-effect-free.  A Makefile parse
+> executes `BOARD_LOG := $(shell ...)`, which resets `hashes.txt` and
+> `sizes.txt` before recipe expansion — except a `compare-zip`-only invocation
+> (`MAKECMDGOALS` exactly `compare-zip`), which preserves the existing
+> manifests (see
+> [build-artifacts.md](build-artifacts.md#size-and-hash-manifest-semantics)).
+> `make -n` does not run the measurement recipes, so a resetting parse can
+> leave the manifests header-only.  This does not rebuild or update an
+> existing ZIP's copied `hashes.txt`; CI deletes `*.rom` and `*.zip` before
+> its default build so the package is regenerated.
 
 ## Building Fresh
 
