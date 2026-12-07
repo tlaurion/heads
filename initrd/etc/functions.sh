@@ -2256,7 +2256,7 @@ read_hotp_counter() {
   elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
     local TPM2_HOTP_COUNTER_ID
     TPM2_HOTP_COUNTER_ID=11fe23d
-    tpmr.sh counter_read -ix "$TPM2_HOTP_COUNTER_ID" >"$HOTP_COUNTER_FILE" ||
+    tpmr.sh counter_read -ix "$TPM2_HOTP_COUNTER_ID" >"$HOTP_COUNTER_FILE" 2> >(SINK_LOG "tpmr.sh counter_read stderr") ||
       DEBUG "Counter read failed for index $TPM2_HOTP_COUNTER_ID"
     hotp_counter_value="$(cut -d ':' -f2 < "$HOTP_COUNTER_FILE" | tr -d ' \n')"
     if [[ "$hotp_counter_value" =~ ^[0-9a-fA-F]+$ ]]; then
@@ -2325,7 +2325,7 @@ read_tpm_counter() {
 	counter_id="$(echo "$1" | tr -d '\n')"
 	if [ ! -e /tmp/counter-"$counter_id" ]; then
 		DEBUG "Counter file /tmp/counter-$counter_id not found. Attempting to read from TPM."
-		tpmr.sh counter_read -ix "$counter_id" >/tmp/counter-"$counter_id" ||
+		tpmr.sh counter_read -ix "$counter_id" >/tmp/counter-"$counter_id" 2> >(SINK_LOG "tpmr.sh counter_read stderr") ||
 			DIE "Counter read failed for index $counter_id"
 	fi
 	DEBUG "Counter file /tmp/counter-$counter_id read successfully."

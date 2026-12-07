@@ -325,12 +325,13 @@ tpm2_counter_inc() {
 	# Try bare nvincrement first (index auth, no owner passphrase needed).
 	# This is a pre-check before the owner-auth retry loop and is not
 	# counted against the 3-attempt budget below.
-	if tpm2 nvincrement "0x$index" 2>/dev/null >/dev/console; then
+	if tpm2 nvincrement "0x$index" 2> >(SINK_LOG "tpm2 nvincrement (index-auth) stderr") > >(SINK_LOG "tpm2 nvincrement (index-auth) stdout"); then
 		local hex_val
 		hex_val="$(tpm2 nvread 0x$index | xxd -pc8)" || return 1
 		echo "$index: $hex_val"
 		return 0
 	fi
+	DEBUG "index-auth nvincrement for 0x$index failed, falling back to owner auth"
 
 	# Retry with owner auth (up to 3 attempts total).
 	# If -pwdc was provided, it's cached as tpm_owner_passphrase;
@@ -344,7 +345,7 @@ tpm2_counter_inc() {
 			prompt_tpm_owner_password
 		fi
 		local tmp_err_file=$(mktemp)
-		if tpm2 nvincrement -C o -P "$(tpm2_password_hex "$tpm_owner_passphrase")" "0x$index" 2>"$tmp_err_file" >/dev/console; then
+		if tpm2 nvincrement -C o -P "$(tpm2_password_hex "$tpm_owner_passphrase")" "0x$index" 2>"$tmp_err_file" > >(SINK_LOG "tpm2 nvincrement (owner-auth) stdout"); then
 			rm -f "$tmp_err_file"
 			local hex_val
 			hex_val="$(tpm2 nvread 0x$index | xxd -pc8)" || return 1
