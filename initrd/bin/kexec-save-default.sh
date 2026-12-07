@@ -393,7 +393,13 @@ done
 # purges only its own staging copy, so remove the final-directory file
 # here, in the same success path that installs the new signature.
 # Keep the file when signing fails so the old signature still matches.
-rm -f "$paramsdir/kexec_primhdl_hash.txt"
+rm -f "$paramsdir/kexec_primhdl_hash.txt" 2>/dev/null
+# cleanup outdated files that were never signed
+# on boards without a TPM we still use kexec_hotp_counter
+if [ "$CONFIG_TPM" = "y" ]; then
+  rm -f "$paramsdir/kexec_hotp_counter" 2>/dev/null
+fi
+rm -f "$paramsdir/kexec_hotp_key" 2>/dev/null
 DEBUG "Staged files from $stagedir moved to $paramsdir (crypttab overrides to $bootdir)"
 # switch back to ro mode
 mount -o ro,remount $paramsdev
