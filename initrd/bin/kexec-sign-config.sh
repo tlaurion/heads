@@ -43,9 +43,12 @@ cleanup_stagedir() { rm -rf "$stagedir"; }
 trap cleanup_stagedir EXIT
 
 # Seed staging with any existing kexec*.txt from paramsdir so unchanged files
-# are included when building param_files for signing.
+# are included when building param_files for signing.  The primary-handle
+# hash feature was removed; skip the stale file so it is not re-signed.
 for f in "$paramsdir"/kexec*.txt; do
-	[ -e "$f" ] && cp "$f" "$stagedir/"
+	[ -e "$f" ] || continue
+	[ "$(basename "$f")" = "kexec_primhdl_hash.txt" ] && continue
+	cp "$f" "$stagedir/"
 done
 
 # update hashes in staging before signing
@@ -184,6 +187,13 @@ for tries in 1 2 3; do
 
 		# Remove any package trigger log files now that the user has signed
 		rm -f /boot/kexec_package_trigger*
+
+		# The primary-handle hash feature was removed; purge the stale file
+		# left by earlier installs so the signed set matches a fresh one.
+		# Purge only after a successful signing+move: a failed attempt must
+		# leave /boot untouched with the old signature still covering the
+		# old file set.
+		rm -f "$paramsdir/kexec_primhdl_hash.txt"
 
 		# Validate the final config in paramsdir
 		DEBUG "kexec-sign-config.sh: calling check_config $paramsdir"
