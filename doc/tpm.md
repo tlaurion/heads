@@ -643,6 +643,18 @@ Sources (per row):
   counters during one boot, so the HOTP counter is a userspace-incremented
   value inside the sealed blob at 0x505A (see
   [security-model.md](security-model.md)).
+- **End-of-life handling in Heads**: when the HOTP counter reads all-F
+  (UINT64 maximum) the reseal flow completes the wrap within the same
+  transaction that re-programs the dongle, so the dongle stays in sync
+  (a NOTE informs the user; the wrap is permanent and the dongle remains
+  the attestation anchor). A boot that finds the counter at 0 —
+  impossible on a fresh TPM, where the first increment yields 1 — fails
+  early with a pointer at secret regeneration instead of a generic code
+  mismatch. The no-TPM file and TPM1.2 sealed-blob counters are guarded
+  at the 64-bit shell-arithmetic ceiling with the same regeneration
+  guidance. The rollback counter needs no handling: its value is
+  hash-pinned inside the signing transaction that increments it, so a
+  wrap there is absorbed by the re-sign.
 
 References:
 
