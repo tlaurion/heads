@@ -33,7 +33,7 @@ fi
 # raw hex from read_hotp_counter carries the state; on the no-TPM file and
 # TPM1.2 sealed-blob paths the counter is a shell-arithmetic number with a
 # 64-bit ceiling.
-if [ "$CONFIG_TPM" = "y" ] && [ "$CONFIG_TPM2_TOOLS" = "y" ] && [ -r /tmp/hotp_counter.hex ]; then
+if [ "$CONFIG_TPM2_TOOLS" = "y" ] && [ -r /tmp/hotp_counter.hex ]; then
   case "$(tr -d ' \n' </tmp/hotp_counter.hex)" in
   0000000000000000)
     # Impossible on a fresh TPM (the first increment yields 1): the

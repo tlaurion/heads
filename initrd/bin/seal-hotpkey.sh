@@ -56,7 +56,7 @@ if [ "$CONFIG_TPM2_TOOLS" = "y" ] && [ -r /tmp/hotp_counter.hex ]; then
     create_hotp_counter || DIE "Unable to reset the HOTP counter"
     if ! hotp_counter_value="$(read_hotp_counter)"; then
       # fail_unseal was already called now we just exit
-	exit 1
+	    exit 1
     fi
     raw_hex="$(tr -d ' \n' </tmp/hotp_counter.hex)"
   fi
