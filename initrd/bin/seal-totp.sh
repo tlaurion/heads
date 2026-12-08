@@ -61,5 +61,14 @@ url="otpauth://totp/$HOST?secret=$secret"
 DEBUG "TOTP secret output on screen (both URL and QR code)"
 qrenc "$url"
 
-NOTE "TOTP secret for manual input (device without camera): $secret"
+# NOTE() would also write the secret to /tmp/debug.log. Show it on the
+# console only (NOTE's /dev/console pattern, without the log write) and
+# log the display event, not the value: debug logs are routinely shared
+# for troubleshooting and must never contain secret material.
+echo >/dev/console 2>/dev/null
+echo -e "\033[3;37mNOTE:\033[0m TOTP secret for manual input (device without camera): $secret" >/dev/console 2>/dev/null
+echo >/dev/console 2>/dev/null
+sleep 3
+DEBUG "TOTP secret displayed on console for manual input (value not logged)"
 secret=""
+url=""
