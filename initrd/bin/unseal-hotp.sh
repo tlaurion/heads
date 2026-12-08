@@ -29,28 +29,6 @@ if ! hotp_counter_value="$(read_hotp_counter)"; then
 	exit 1
 fi
 
-# End-of-life guards (see doc/tpm.md, "Monotonic counters"). On TPM2 the
-# raw hex from read_hotp_counter carries the state; on the no-TPM file and
-# TPM1.2 sealed-blob paths the counter is a shell-arithmetic number with a
-# 64-bit ceiling.
-if [ "$CONFIG_TPM2_TOOLS" = "y" ] && [ -r /tmp/hotp_counter.hex ]; then
-  case "$(tr -d ' \n' </tmp/hotp_counter.hex)" in
-  0000000000000000)
-    # Impossible on a fresh TPM (the first increment yields 1): the
-    # counter wrapped at a previous increment and the dongle is still
-    # at its pre-wrap value, so verification cannot succeed. Point the
-    # user at regeneration instead of failing with a generic mismatch.
-    fail_unseal "TPM HOTP counter wrapped; regenerate your TOTP/HOTP secret (Options -> TPM/TOTP/HOTP Options -> Generate new TOTP/HOTP secret) to re-sync the security dongle" || exit 1
-    ;;
-  ffffffffffffffff)
-    # This boot's increment will wrap the counter permanently.
-    WARN "TPM HOTP counter is at its maximum: this boot's increment will wrap it to 0; regenerate your TOTP/HOTP secret at the next opportunity to keep the security dongle in sync"
-    ;;
-  esac
-elif [ "$hotp_counter_value" -ge 9223372036854775807 ]; then
-  fail_unseal "HOTP counter is at its storage maximum; regenerate your TOTP/HOTP secret (Options -> TPM/TOTP/HOTP Options -> Generate new TOTP/HOTP secret) to reset it" || exit 1
-fi
-
 if [ "$CONFIG_TPM" = "y" ]; then
 	if [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
 		# ensure primary handle exists before any TPM2 operation, to keep

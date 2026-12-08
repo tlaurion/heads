@@ -2259,11 +2259,6 @@ read_hotp_counter() {
     tpmr.sh counter_read -ix "$TPM2_HOTP_COUNTER_ID" >"$HOTP_COUNTER_FILE" 2> >(SINK_LOG "tpmr.sh counter_read stderr") ||
       DEBUG "Counter read failed for index $TPM2_HOTP_COUNTER_ID"
     hotp_counter_value="$(cut -d ':' -f2 < "$HOTP_COUNTER_FILE" | tr -d ' \n')"
-    # Keep the raw hex available for the end-of-life checks in the
-    # callers (see doc/tpm.md, "Monotonic counters"): 0 after an
-    # increment or a post-create read is the wrap signature; all-F is
-    # the "next increment wraps" state.
-    printf '%s\n' "$hotp_counter_value" >/tmp/hotp_counter.hex
     if [[ "$hotp_counter_value" =~ ^[0-9a-fA-F]+$ ]]; then
       # else we will fail below, when checking for decimal value
       hotp_counter_value="$((16#$hotp_counter_value))"
@@ -2316,16 +2311,6 @@ increment_hotp_counter() {
 		); then
       DIE "HOTP counter increment failed. Reset the TPM using the GUI menu (Options -> TPM/TOTP/HOTP Options -> Reset the TPM) to clear the counter and allow a fresh one to be created."
 		fi
-    # Wrap detection: a fresh TPM yields 1 on the first increment, so
-    # a 0 here means the counter just wrapped at the TPM's UINT64
-    # maximum. The wrap is permanent (the TPM tracks the highest-ever
-    # counter value), and the security dongle remains the attestation
-    # anchor — warn and proceed, do not fail.
-    local new_hex
-    new_hex="$(cut -d ':' -f2 /tmp/counter-"$TPM2_HOTP_COUNTER_ID" 2>/dev/null | tr -d ' \n')"
-    if [ "$new_hex" = "0000000000000000" ]; then
-      WARN "HOTP counter wrapped to 0 (TPM counter maximum reached); the security dongle remains the attestation anchor"
-    fi
   else
     # TPM1.2
     seal_tpm1_hotp_counter "$hotp_counter_value"

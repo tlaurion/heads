@@ -42,29 +42,6 @@ if ! hotp_counter_value="$(read_hotp_counter)"; then
 	exit 1
 fi
 
-# End-of-life handling on TPM2 (see doc/tpm.md, "Monotonic counters").
-# create_hotp_counter just redefined the index, so the re-read reflects
-# the TPM's highest-ever counter state.
-if [ "$CONFIG_TPM2_TOOLS" = "y" ] && [ -r /tmp/hotp_counter.hex ]; then
-  raw_hex="$(tr -d ' \n' </tmp/hotp_counter.hex)"
-  if [ "$raw_hex" = "ffffffffffffffff" ]; then
-    # The counter is at the UINT64 maximum: completing the wrap now,
-    # inside the same reseal that re-programs the dongle, keeps the
-    # dongle in sync. Leaving it at max would desync at the next boot.
-    # The wrap is permanent; the dongle remains the attestation anchor.
-    NOTE "TPM HOTP counter is at its maximum; completing the wrap to 0 now so ${DONGLE_BRAND:-the security dongle} stays in sync"
-    create_hotp_counter || DIE "Unable to reset the HOTP counter"
-    if ! hotp_counter_value="$(read_hotp_counter)"; then
-      # fail_unseal was already called now we just exit
-	    exit 1
-    fi
-    raw_hex="$(tr -d ' \n' </tmp/hotp_counter.hex)"
-  fi
-  if [ "$raw_hex" = "0000000000000000" ]; then
-    NOTE "TPM HOTP counter has wrapped (maximum reached); ${DONGLE_BRAND:-the security dongle} will be initialized at the wrapped value and remains the attestation anchor"
-  fi
-fi
-
 # HOTP configuration requires USB token access.
 STATUS "Preparing USB security dongle access for HOTP configuration"
 enable_usb
