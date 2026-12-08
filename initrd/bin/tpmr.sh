@@ -517,9 +517,13 @@ tpm2_counter_delete() {
 	if [ -z "$index" ]; then
     return 1
   fi
-	_tpm_auth_retry "counter_delete" "stderr" "tpm2" "-P" \
-	tpm2 nvundefine -C o "0x$index" && return 0
-	return 1
+  # try to delete the counter. we silence all the warnings, because this is just best effort.
+	if ! _tpm_auth_retry "counter_delete" "stderr" "tpm2" "-P" \
+	  tpm2 nvundefine -C o "0x$index" \
+	  2> >(SINK_LOG "tpmr.sh counter_delete label=$label stderr") \
+    > >(SINK_LOG "tpmr.sh counter_delete -ix label=$label stdout"); then
+	  return 1
+  fi
 }
 
 tpm2_startsession() {
