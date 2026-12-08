@@ -2198,9 +2198,11 @@ create_hotp_counter() {
       DIE "Unable to create hotp counter file"
     mount -o remount,ro /boot
   elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
-    local LABEL rc hotp_created_counter_id TPM2_HOTP_COUNTER_ID
+    local LABEL rc hotp_created_counter_id TPM2_HOTP_COUNTER_ID PCR_FILE
     TPM2_HOTP_COUNTER_ID=11fe23d
     LABEL="hotp_counter"
+    PCR_FILE="/tmp/secret/pcrf.bin"
+    read_totp_pcr "$PCR_FILE"
     DEBUG "Invoking tpmr.sh counter_delete with label $LABEL"
     # make sure the counter does not exist yet. if so delete it. errors are ignored.
     tpmr.sh counter_delete -pwdc '' -la "$LABEL" -ix "$TPM2_HOTP_COUNTER_ID"
@@ -2214,12 +2216,15 @@ create_hotp_counter() {
       set +e
       tpmr.sh counter_create \
         -pwdc '' \
+        -pcrl "0,1,2,3,4,7" \
+        -pcrf "$PCR_FILE" \
         -la "$LABEL" \
         -ix "$TPM2_HOTP_COUNTER_ID" \
         >/tmp/counter 2> >(tee >(SINK_LOG "tpm counter_create stderr") >&2)
       echo $? > /tmp/counter_create_rc
     )
     rc=$(cat /tmp/counter_create_rc)
+    rm -f "$PCR_FILE" 2>/dev/null
     if [ "$rc" -ne 0 ]; then
       DEBUG "tpmr.sh counter_create failed with status $rc"
       DIE "Unable to create HOTP counter; TPM appears to be in a bad state. Perform OEM Factory Reset / re-ownership and try again."
@@ -2299,18 +2304,25 @@ increment_hotp_counter() {
 		# TPM2: counter_increment tries bare nvincrement (index auth) first,
 		# then retries with owner auth using -pwdc value if provided.
 		# One call suffices; the function handles both internally.
-		local TPM2_HOTP_COUNTER_ID
+		local TPM2_HOTP_COUNTER_ID PCR_FILE
     TPM2_HOTP_COUNTER_ID=11fe23d
-		DEBUG "increment_tpm_counter: TPM2 incrementing HOTP counter $TPM2_HOTP_COUNTER_ID"
+	  PCR_FILE="/tmp/secret/pcrf.bin"
+    read_totp_pcr "$PCR_FILE"
+    DEBUG "increment_tpm_counter: TPM2 incrementing HOTP counter $TPM2_HOTP_COUNTER_ID"
 		if ! (
 			set -o pipefail
 			DO_WITH_DEBUG --mask-position 5 \
-				tpmr.sh counter_increment -ix "$TPM2_HOTP_COUNTER_ID" -pwdc "" \
+				tpmr.sh counter_increment \
+				  -ix "$TPM2_HOTP_COUNTER_ID" \
+				  -pwdc "" \
+          -pcrl "0,1,2,3,4,7" \
+          -pcrf "$PCR_FILE" \
 				2>/dev/null |
 				tee /tmp/counter-"$TPM2_HOTP_COUNTER_ID" >/dev/null
 		); then
       DIE "HOTP counter increment failed. Reset the TPM using the GUI menu (Options -> TPM/TOTP/HOTP Options -> Reset the TPM) to clear the counter and allow a fresh one to be created."
 		fi
+    rm -f "$PCR_FILE" 2>/dev/null
   else
     # TPM1.2
     seal_tpm1_hotp_counter "$hotp_counter_value"
