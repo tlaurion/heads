@@ -20,6 +20,7 @@ PRIMARY_HANDLE="0x81000000"
 ENC_SESSION_FILE="$SECRET_DIR/enc.ctx"
 DEC_SESSION_FILE="$SECRET_DIR/dec.ctx"
 PRIMARY_HANDLE_FILE="$SECRET_DIR/primary.handle"
+TPM2_HOTP_COUNTER_ID=11fe23d
 
 # PCR size in bytes.  Set when we determine what TPM version is in use.
 # TPM1 PCRs are always 20 bytes.  TPM2 is allowed to provide multiple PCR banks
@@ -495,7 +496,10 @@ tpm2_counter_create() {
 		esac
 	done
 	if [ -z "$index" ]; then
-    index="1$(dd if=/dev/urandom bs=1 count=3 2>/dev/null | xxd -pc3)"
+    while true; do
+      index="1$(dd if=/dev/urandom bs=1 count=3 2>/dev/null | xxd -pc3)"
+      [ "$index" != "$TPM2_HOTP_COUNTER_ID" ] && break
+    done
   fi
 	_tpm_auth_retry "counter_create" "stderr" "tpm2" "-P" \
 	tpm2 nvdefine -C o -s 8 -a "ownerread|authread|authwrite|nt=1" "0x$index"
