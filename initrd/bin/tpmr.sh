@@ -524,7 +524,8 @@ tpm2_counter_create() {
 	  local counter_auth_policy
     counter_auth_policy="$SECRET_DIR/counter_auth.policy"
     rm -f "$counter_auth_policy" 2>/dev/null
-    tpm2_createpolicy --policy-pcr -l "sha256:$pcrl" -f "$pcrf" -L "$counter_auth_policy"
+    tpm2 createpolicy --policy-pcr -l "sha256:$pcrl" -f "$pcrf" -L "$counter_auth_policy" \
+      > >(SINK_LOG "tpm2_counter_create createpolicy -ix=$index label=$label") 2>&1
     _tpm_auth_retry "counter_create" "stderr" "tpm2" "-P" \
     	tpm2 nvdefine -C o -s 8 -a "ownerread|authread|policywrite|nt=counter" -L "$counter_auth_policy" "0x$index"
 	elif [ -z "$pcrl" ] && [ -z "$pcrf" ]; then
