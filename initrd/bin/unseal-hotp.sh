@@ -10,8 +10,10 @@ mount_boot_or_die() {
 	TRACE_FUNC
 	# Mount local disk if it is not already mounted
 	if ! grep -q /boot /proc/mounts; then
-		mount -o ro /boot ||
-			DIE "Unable to mount /boot"
+		if ! mount -o ro /boot; then
+			fail_unseal "Unable to mount /boot for the HOTP counter. Boards without a TPM store the counter in /boot. Install an OS with a separate /boot partition first, then generate a new secret (Options -> TPM/TOTP/HOTP Options -> Generate new TOTP/HOTP secret)"
+			exit 1
+		fi
 	fi
 }
 

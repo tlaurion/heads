@@ -50,14 +50,46 @@ mount_boot() {
 		# when it skips a LUKS partition -- reuse that result to distinguish
 		# "OS installed without separate /boot" from "no OS found at all".
 		BG_COLOR_MAIN_MENU="error"
-		local boot_msg
-		if [ "${LUKS_PARTITION_DETECTED:-n}" = "y" ]; then
-			boot_msg="An encrypted OS was detected but no separate /boot partition was found.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition.\n\nMost OS installers do not create this layout by default. Only DVD/live\nISOs that detect legacy boot (BIOS/CSM mode) will offer the correct\npartition scheme. Use 'Boot from USB' to boot a live ISO and reinstall\nyour OS with a separate /boot partition.\n\nHow would you like to proceed?"
+		local boot_msg boot_guidance menu_height tpm_menu_args=()
+		if [ "$CONFIG_TPM" = "y" ]; then
+			# The right next step depends on the ROM keyring state:
+			# A) no GPG key yet -> OEM Factory Reset / Re-Ownership,
+			#    diskless-complete on TPM boards (secret and counter
+			#    live in the TPM, dongle programmed over USB);
+			# B) key already present (post-re-ownership or
+			#    build-injected) -> propose generating the
+			#    TOTP/HOTP secret directly as the first entry; the
+			#    destructive reset stays in the Options menu.
+			GPG_KEY_COUNT=$(gpg -k 2>/dev/null | wc -l)
+			if [ "$GPG_KEY_COUNT" -eq 0 ]; then
+				boot_guidance="This firmware has no GPG key yet. Use 'OEM Factory Reset /\nRe-Ownership' first. It provisions your GPG key and\nyour ${DONGLE_BRAND:-security dongle} without a disk.\nAfter rebooting, generate your TOTP/HOTP secret, then use\n'Boot from USB' to install an OS.\n\n"
+				tpm_menu_args=('F' ' OEM Factory Reset / Re-Ownership')
+				menu_height=5
+			elif [ "$CONFIG_TPM2_TOOLS" = "y" ] && ! tpm2 readpublic -Q -c 0x81000000 >/dev/null 2>&1; then
+				DEBUG "mount_boot: no TPM primary at handle 0x81000000 -- TPM not initialized"
+				boot_guidance="This firmware has a GPG key, but the TPM has not been initialized.\nRun OEM Factory Reset / Re-Ownership first (it resets the TPM and\nprovisions the dongle), then generate your TOTP/HOTP secret.\n\n"
+				tpm_menu_args=('F' ' OEM Factory Reset / Re-Ownership' 'u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode' 'G' ' Generate new TOTP/HOTP secret')
+				menu_height=6
+			else
+				boot_guidance="Your firmware already contains a GPG key, but no TOTP/HOTP\nsecret is sealed yet. Select 'Generate new TOTP/HOTP secret'.\nIt needs no disk. Then use 'Boot from USB' to install an OS.\n\n"
+				tpm_menu_args=('G' ' Generate new TOTP/HOTP secret')
+				menu_height=5
+			fi
 		else
-			boot_msg="No bootable OS was found on any disk.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition\ncontaining grub configuration files.\n\nIf you are installing an OS for the first time, use 'Boot from USB' to\nboot a live ISO. Only DVD/live ISOs that detect legacy boot (BIOS/CSM)\nwill offer the correct partition scheme with a separate /boot.\n\nHow would you like to proceed?"
+			# Without a TPM, re-ownership cannot complete HOTP: the
+			# counter file must live under /boot. Install an OS
+			# first; the clean-boot flow then offers provisioning.
+			boot_guidance="This machine has no TPM, so the HOTP counter needs an OS with a\nseparate /boot partition. Use 'Boot from USB' to install one.\nOnce Heads detects the OS, it will guide you through\nprovisioning your GPG key, ${DONGLE_BRAND:-your security dongle},\nand the HOTP secret.\n\n"
+			menu_height=4
+		fi
+		if [ "${LUKS_PARTITION_DETECTED:-n}" = "y" ]; then
+			boot_msg="An encrypted OS was detected but no separate /boot partition was found.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition.\n\nMost OS installers do not create this layout by default. Only DVD/live\nISOs that detect legacy boot (BIOS/CSM mode) will offer the correct\npartition scheme. Use 'Boot from USB' to boot a live ISO and reinstall\nyour OS with a separate /boot partition.\n\n${boot_guidance}How would you like to proceed?"
+		else
+			boot_msg="No bootable OS was found on any disk.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition\ncontaining grub configuration files.\n\nIf you are installing an OS for the first time, use 'Boot from USB' to\nboot a live ISO. Only DVD/live ISOs that detect legacy boot (BIOS/CSM)\nwill offer the correct partition scheme with a separate /boot.\n\n${boot_guidance}How would you like to proceed?"
 		fi
 		whiptail_error --title "ERROR: No /boot Partition Found" \
-			--menu "$boot_msg" 0 80 4 \
+			--menu "$boot_msg" 0 80 $menu_height \
+			"${tpm_menu_args[@]}" \
 			'u' ' Boot from USB' \
 			'b' ' Select a new boot device' \
 			'i' ' Set Ignore Missing Boot Device Mode' \
@@ -88,6 +120,40 @@ mount_boot() {
       fi
       ;;
 		m)
+			skip_to_menu="true"
+			break
+			;;
+		F)
+			oem-factory-reset.sh
+			# Post-reset the boot-device state has changed; do not
+			# re-present this dialog against stale state.
+			skip_to_menu="true"
+			break
+			;;
+		G)
+			# Same guarded generate invocation as the TOTP-failure
+			# dialog's 'g' case: generation overwrites existing
+			# secrets, so confirm first; gate_reseal_with_integrity_
+			# report self-skips here (no TOTP/HOTP failure context).
+			if tpm_reset_required; then
+				debug_tpm_reset_required_state
+				whiptail_error --title 'ERROR: TPM Reset Required' \
+					--msgbox "Cannot generate a new TPM-backed TOTP/HOTP secret while TPM state is inconsistent.\n\nReset the TPM first (Options -> TPM/TOTP/HOTP Options -> Reset the TPM)." 0 80
+			elif gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
+				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+				if generate_totp_hotp; then
+					update_totp || true
+					BG_COLOR_MAIN_MENU="normal"
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
+				fi
+			fi
+			# Generated, declined, or failed: the boot flow's TOTP arm
+			# runs from the main menu either way.
 			skip_to_menu="true"
 			break
 			;;
@@ -225,6 +291,11 @@ generate_totp_hotp() {
 			--msgbox "Cannot generate a new TPM-backed TOTP/HOTP secret while TPM state is inconsistent.\n\nReset the TPM first (Options -> TPM/TOTP/HOTP Options -> Reset the TPM)." 0 80
 		return 1
 	fi
+	if [ "$CONFIG_TPM2_TOOLS" = "y" ] && ! tpm2 readpublic -Q -c 0x81000000 >/dev/null 2>&1; then
+		whiptail_error --title 'ERROR: TPM Not Initialized' \
+			--msgbox "The TPM has no primary key yet.\n\nRun OEM Factory Reset / Re-Ownership first (it resets the TPM and provisions the dongle), or Reset the TPM (Options -> TPM/TOTP/HOTP Options -> Reset the TPM), then generate your TOTP/HOTP secret." 0 80
+		return 1
+	fi
 	if [ "$CONFIG_TPM" != "y" ] && [ -x /bin/hotp_verification ]; then
 		# If we don't have a TPM, but we have a HOTP USB Security dongle
 		TRACE_FUNC
@@ -355,7 +426,12 @@ EOF
 					if generate_totp_hotp; then
 						update_totp || true
 						BG_COLOR_MAIN_MENU="normal"
-						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						# Nothing to reseal without a /boot partition: skip the
+						# disk-key reseal (and its /boot signing prompts) on the
+						# diskless path instead of dropping to recovery.
+						if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+							reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						fi
 					fi
 				fi
 				;;
@@ -424,6 +500,18 @@ update_hotp() {
 	# Unseal HOTP secret from TPM once; if this fails don't proceed at all
 	HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 	if [ -z "$HOTP" ]; then
+		if [ "$CONFIG_TPM" != "y" ] && ! grep -q /boot /proc/mounts; then
+			# No TPM and no /boot mounted: the expected fresh-machine
+			# or just-flashed state, not a tamper signal. Report HOTP
+			# honestly as Unverified alongside TOTP "NO TPM"; the
+			# mount_boot dialog's guidance explains the path forward,
+			# and the red integrity gate stays reserved for a board
+			# that can verify.
+			DEBUG "No TPM and /boot not mounted: reporting HOTP as Unverified"
+			HOTP="Unverified"
+			BG_COLOR_MAIN_MENU="warning"
+			return
+		fi
 		WARN "Unable to unseal HOTP secret from TPM"
 		HOTP="Error checking code, Insert $DONGLE_BRAND and retry"
 		BG_COLOR_MAIN_MENU="warning"
@@ -486,7 +574,13 @@ update_hotp() {
 				if generate_totp_hotp; then
 					update_totp || true
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
-					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
+					if [ -n "$HOTP" ]; then
+						DEBUG "verifying the HOTP code against the $DONGLE_BRAND"
+						hotp_verification check "$HOTP" >/dev/null 2>&1
+						hotp_rc=$?
+						DEBUG "hotp_verification check rc=$hotp_rc"
+						[ $hotp_rc -eq 0 ] && HOTP="Success"
+					fi
 					BG_COLOR_MAIN_MENU="normal"
 					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
 				fi
@@ -518,7 +612,13 @@ update_hotp() {
 				if generate_totp_hotp; then
 					update_totp || true
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
-					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
+					if [ -n "$HOTP" ]; then
+						DEBUG "verifying the HOTP code against the $DONGLE_BRAND"
+						hotp_verification check "$HOTP" >/dev/null 2>&1
+						hotp_rc=$?
+						DEBUG "hotp_verification check rc=$hotp_rc"
+						[ $hotp_rc -eq 0 ] && HOTP="Success"
+					fi
 					BG_COLOR_MAIN_MENU="normal"
 					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
 				fi
