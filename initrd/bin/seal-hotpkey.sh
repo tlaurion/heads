@@ -31,7 +31,10 @@ else
 	STATUS "Deriving HOTP secret from ROM hash"
 	secret_from_rom_hash >"$HOTP_SECRET" || DIE "Reading ROM failed"
 	STATUS_OK "HOTP secret derived from ROM hash"
-  mount_boot || exit 1
+  if ! mount_boot; then
+    whiptail_error --title 'HOTP Requires /boot' --msgbox "Boards without a TPM store the HOTP counter in /boot, so HOTP\nprovisioning needs a disk with a /boot partition.\n\nInstall an OS with a separate /boot partition first. Use\n'Boot from USB'. Then run 'Generate new TOTP/HOTP secret'\nagain from the Options menu." 0 80
+    exit 1
+  fi
 fi
 
 create_hotp_counter || DIE "Unable to create HOTP counter in TPM"
@@ -131,15 +134,22 @@ show_pin_retries() {
 }
 
 # Try the factory default admin PIN only when the GPG key still has the
-# OEM default name ("OEM Key"), meaning the user hasn't customized the
-# dongle yet.  The GPG name is readable without consuming PIN attempts,
-# unlike probing via hotp_initialize which burns a retry.
+# OEM default name (a uid starting with "OEM Key"), meaning the user
+# hasn't customized the dongle yet.  The GPG name is readable without
+# consuming PIN attempts, unlike probing via hotp_initialize which burns
+# a retry.
 # Always require at least 3 PIN attempts remaining as a safety floor.
 admin_pin="12345678"
 month_secs="$((30 * 24 * 60 * 60))"
 gpg_user_name="$(gpg --list-keys --with-colons 2>/dev/null | grep -m 1 '^uid:' | cut -d: -f10)"
 admin_pin_status=1
-if [ "$gpg_user_name" != "OEM Key" ] || [ "$((now_date - gpg_key_create_time))" -gt "$month_secs" ]; then
+oem_default_named_key="n"
+case "$gpg_user_name" in
+"OEM Key"*)
+	oem_default_named_key="y"
+	;;
+esac
+if [ "$oem_default_named_key" != "y" ] || [ "$((now_date - gpg_key_create_time))" -gt "$month_secs" ]; then
 	DEBUG "Not trying default PIN ($admin_pin): key_age=$(($((now_date - gpg_key_create_time)) / 86400))d, name='$gpg_user_name'"
 elif [ "$admin_pin_retries" -lt 3 ]; then
 	DEBUG "Not trying default PIN ($admin_pin): only $admin_pin_retries attempt(s) left"

@@ -888,16 +888,17 @@ if [ "$CONFIG_TPM" = "y" ]; then
 else
 	TPM_STR=""
 fi
-if ! whiptail_warning --yesno "
-        This operation will automatically:\n
-$TPM_STR
-          * ERASE any keys or PINs on the GPG smart card,\n
-            reset it to a factory state, generate new keys\n
-            and optionally set custom PIN(s)\n
-          * Add the new GPG key to the firmware and reflash it\n
-          * Sign all of the files in /boot with the new GPG key\n\n
-        It requires that you already have an OS installed on a\n
-        dedicated /boot partition. Do you wish to continue?" \
+# The /boot claims depend on whether /boot is actually mounted: the flow
+# completes diskless (signing skipped) on the fresh first-ownership path.
+if grep -q /boot /proc/mounts; then
+	BOOT_SIGN_STR="          * Sign all of the files in /boot with the new GPG key\n\n"
+	BOOT_REQ_STR="        It requires that you already have an OS installed on a dedicated /boot partition. Do you wish to continue?"
+else
+	BOOT_SIGN_STR="          * Skip /boot signing (no OS found; sign /boot\n            later from the Options menu after installing an OS)\n\n"
+	BOOT_REQ_STR="        OEM Factory Reset / Re-Ownership completes without\n        a disk: the TPM and smart-card provisioning proceed and\n        the /boot signing step is skipped. Do you wish to continue?"
+fi
+oem_reset_warning_text="        This operation will automatically:\n$TPM_STR          * ERASE any keys or PINs on the GPG smart card,\n            reset it to a factory state, generate new keys\n            and optionally set custom PIN(s)\n          * Add the new GPG key to the firmware and reflash it\n$BOOT_SIGN_STR$BOOT_REQ_STR"
+if ! whiptail_warning --yesno "$oem_reset_warning_text" \
 	$HEIGHT $WIDTH $CONTINUE $CANCEL $CLEAR --title "$title_text"; then
 	exit 1
 fi
