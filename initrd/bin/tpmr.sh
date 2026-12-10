@@ -554,6 +554,13 @@ tpm2_counter_delete() {
 	if [ -z "$index" ]; then
     return 1
   fi
+  # A missing counter on first-run creation is normal, not a failed auth
+  # attempt: probe first so the benign case never consumes an auth retry
+  # (which would shred the cached owner passphrase and prompt twice).
+  if ! tpm2 nvreadpublic "0x$index" >/dev/null 2>&1; then
+    DEBUG "no existing counter at 0x$index, nothing to delete"
+    return 0
+  fi
   # try to delete the counter. we silence all the warnings, because this is just best effort.
 	if ! _tpm_auth_retry "counter_delete" "stderr" "tpm2" "-P" \
 	  tpm2 nvundefine -C o "0x$index" \
