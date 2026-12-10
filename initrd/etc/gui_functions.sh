@@ -655,6 +655,7 @@ report_integrity_measurements() {
 					--msgbox "Firmware trusted keys (ROM keyring):\n\n$(gpg -k 2>/dev/null)\n\n${DONGLE_BRAND} signing key fingerprint:\n${_card_sig_fpr:-not detected}\n\nResult: $signing_key_state" 0 80
 				;;
 			g)
+				export INTEGRITY_REPORT_ALREADY_SHOWN=1
 				gate_regeneration_if_provisioned
 				if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
 					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then

@@ -249,9 +249,13 @@ gate_reseal_with_integrity_report() {
 		return 0
 	fi
 
-	INTEGRITY_REPORT_HASH_STATE="UNKNOWN"
-	STATUS "Running integrity report before resealing secrets"
-	report_integrity_measurements
+	if [ "${INTEGRITY_REPORT_ALREADY_SHOWN:-0}" != "1" ]; then
+		INTEGRITY_REPORT_HASH_STATE="UNKNOWN"
+		STATUS "Running integrity report before resealing secrets"
+		report_integrity_measurements
+	else
+		DEBUG "gate_reseal_with_integrity_report: integrity report already shown this boot; proceeding on its state"
+	fi
 	local report_rc=$?
 	DEBUG "gate_reseal_with_integrity_report: report_integrity_measurements rc=$report_rc"
 	DEBUG "gate_reseal_with_integrity_report: INTEGRITY_REPORT_HASH_STATE=$INTEGRITY_REPORT_HASH_STATE"
