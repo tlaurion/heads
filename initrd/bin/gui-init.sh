@@ -26,6 +26,8 @@ detect_heads_tty
 # # see errors again.
 skip_to_menu="false"
 INTEGRITY_GATE_REQUIRED="n"
+ATTESTATION_KEY_MISMATCH="n"
+ATTESTATION_UNAVAILABLE="n"
 
 mount_boot() {
 	TRACE_FUNC
@@ -52,27 +54,41 @@ mount_boot() {
 		BG_COLOR_MAIN_MENU="error"
 		local boot_msg boot_guidance menu_height tpm_menu_args=()
 		if [ "$CONFIG_TPM" = "y" ]; then
-			# The right next step depends on the ROM keyring state:
+			# The right next step depends on the ROM keyring and
+			# provisioning state:
 			# A) no GPG key yet -> OEM Factory Reset / Re-Ownership,
 			#    diskless-complete on TPM boards (secret and counter
 			#    live in the TPM, dongle programmed over USB);
-			# B) key already present (post-re-ownership or
-			#    build-injected) -> propose generating the
-			#    TOTP/HOTP secret directly as the first entry; the
-			#    destructive reset stays in the Options menu.
+			# B) key present, no sealed secret yet -> propose
+			#    generating the TOTP/HOTP secret directly as the
+			#    first entry; the destructive reset stays in the
+			#    Options menu;
+			# B2) key present and a TOTP/HOTP secret already sealed
+			#    (persistent object at handle 0x81004d47: tpmr.sh
+			#    computes the handle as the 0x81-prefixed
+			#    zero-padded index at seal time) -> attestation is
+			#    live; the first entry runs the integrity report,
+			#    then the boot arms verify TOTP and HOTP from the
+			#    menu. A probe failure or TPM1 falls back to B.
 			GPG_KEY_COUNT=$(gpg -k 2>/dev/null | wc -l)
 			if [ "$GPG_KEY_COUNT" -eq 0 ]; then
 				boot_guidance="This firmware has no GPG key yet. Use 'OEM Factory Reset /\nRe-Ownership' first. It provisions your GPG key and\nyour ${DONGLE_BRAND:-security dongle} without a disk.\nAfter rebooting, generate your TOTP/HOTP secret, then use\n'Boot from USB' to install an OS.\n\n"
-				tpm_menu_args=('F' ' OEM Factory Reset / Re-Ownership')
+				tpm_menu_args=('F' ' OEM Factory Reset / Re-Ownership' 'u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode')
 				menu_height=5
+			elif [ "$CONFIG_TPM2_TOOLS" = "y" ] && tpm2 readpublic -Q -c 0x81004d47 >/dev/null 2>&1; then
+				DEBUG "mount_boot: sealed TOTP/HOTP secret detected at persistent handle 0x81004d47 -- attestation active"
+				boot_guidance="Attestation is active. A TOTP/HOTP secret is sealed to this\nTPM. Select 'Verify attestation'. The TOTP code shown must\nmatch your authenticator app. Your OEM delivered that secret.\nThen use 'Boot from USB' to install an OS.\n\n"
+				tpm_menu_args=('v' ' Verify attestation' 'u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode' 'G' ' Generate new TOTP/HOTP secret')
+				menu_height=6
 			elif [ "$CONFIG_TPM2_TOOLS" = "y" ] && ! tpm2 readpublic -Q -c 0x81000000 >/dev/null 2>&1; then
 				DEBUG "mount_boot: no TPM primary at handle 0x81000000 -- TPM not initialized"
 				boot_guidance="This firmware has a GPG key, but the TPM has not been initialized.\nRun OEM Factory Reset / Re-Ownership first (it resets the TPM and\nprovisions the dongle), then generate your TOTP/HOTP secret.\n\n"
 				tpm_menu_args=('F' ' OEM Factory Reset / Re-Ownership' 'u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode' 'G' ' Generate new TOTP/HOTP secret')
 				menu_height=6
 			else
+				DEBUG "mount_boot: no sealed secret at handle 0x81004d47 (probe negative or TPM1) -- proposing secret generation"
 				boot_guidance="Your firmware already contains a GPG key, but no TOTP/HOTP\nsecret is sealed yet. Select 'Generate new TOTP/HOTP secret'.\nIt needs no disk. Then use 'Boot from USB' to install an OS.\n\n"
-				tpm_menu_args=('G' ' Generate new TOTP/HOTP secret')
+				tpm_menu_args=('G' ' Generate new TOTP/HOTP secret' 'u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode')
 				menu_height=5
 			fi
 		else
@@ -80,6 +96,7 @@ mount_boot() {
 			# counter file must live under /boot. Install an OS
 			# first; the clean-boot flow then offers provisioning.
 			boot_guidance="This machine has no TPM, so the HOTP counter needs an OS with a\nseparate /boot partition. Use 'Boot from USB' to install one.\nOnce Heads detects the OS, it will guide you through\nprovisioning your GPG key, ${DONGLE_BRAND:-your security dongle},\nand the HOTP secret.\n\n"
+			tpm_menu_args=('u' ' Boot from USB' 'b' ' Select a new boot device' 'i' ' Set Ignore Missing Boot Device Mode')
 			menu_height=4
 		fi
 		if [ "${LUKS_PARTITION_DETECTED:-n}" = "y" ]; then
@@ -90,9 +107,6 @@ mount_boot() {
 		whiptail_error --title "ERROR: No /boot Partition Found" \
 			--menu "$boot_msg" 0 80 $menu_height \
 			"${tpm_menu_args[@]}" \
-			'u' ' Boot from USB' \
-			'b' ' Select a new boot device' \
-			'i' ' Set Ignore Missing Boot Device Mode' \
 			'm' ' Continue to the main menu' \
 			'x' ' Exit to recovery shell' \
 			2>/tmp/whiptail || recovery "GUI menu failed"
@@ -132,9 +146,10 @@ mount_boot() {
 			;;
 		G)
 			# Same guarded generate invocation as the TOTP-failure
-			# dialog's 'g' case: generation overwrites existing
-			# secrets, so confirm first; gate_reseal_with_integrity_
-			# report self-skips here (no TOTP/HOTP failure context).
+			# dialog's 'g' case: regeneration overwrites existing
+			# secrets, so gate on the provisioned state, then
+			# confirm first.
+			gate_regeneration_if_provisioned
 			if tpm_reset_required; then
 				debug_tpm_reset_required_state
 				whiptail_error --title 'ERROR: TPM Reset Required' \
@@ -154,6 +169,16 @@ mount_boot() {
 			fi
 			# Generated, declined, or failed: the boot flow's TOTP arm
 			# runs from the main menu either way.
+			skip_to_menu="true"
+			break
+			;;
+		v)
+			# Run the integrity report first: it validates dongle
+			# presence, unseals and displays TOTP, and checks the
+			# card signing key against the ROM keyring — all
+			# without consuming an HOTP counter. The boot arms own
+			# the live HOTP code check from the main menu.
+			report_integrity_measurements
 			skip_to_menu="true"
 			break
 			;;
@@ -197,6 +222,18 @@ prompt_update_checksums() {
 	return 1
 }
 
+# Regeneration destroys a provisioned TOTP/HOTP secret: when the sealed
+# object at persistent handle 0x81004d47 exists (tpm2_seal's evictcontrol
+# target: the 0x81-prefixed zero-padded index per tpmr.sh), force the
+# integrity gate on every regeneration path regardless of failure
+# context. Creation paths (fresh machine) naturally stay ungated.
+gate_regeneration_if_provisioned() {
+	TRACE_FUNC
+	if [ "$CONFIG_TPM2_TOOLS" = "y" ] && tpm2 readpublic -Q -c 0x81004d47 >/dev/null 2>&1; then
+		INTEGRITY_GATE_REQUIRED="y"
+	fi
+}
+
 gate_reseal_with_integrity_report() {
 	TRACE_FUNC
 	local token_ok="y"
@@ -207,8 +244,8 @@ gate_reseal_with_integrity_report() {
 		return 1
 	fi
 
-	if [ "$INTEGRITY_GATE_REQUIRED" != "y" ]; then
-		DEBUG "Skipping integrity gate: no TOTP/HOTP failure context"
+	if [ "$INTEGRITY_GATE_REQUIRED" != "y" ] && [ "$ATTESTATION_KEY_MISMATCH" != "y" ]; then
+		DEBUG "Skipping integrity gate: no TOTP/HOTP failure or attestation key mismatch context"
 		return 0
 	fi
 
@@ -222,10 +259,9 @@ gate_reseal_with_integrity_report() {
     DEBUG "gate_reseal_with_integrity_report: integrity is OK, skipping investigation and detached signature verification"
     STATUS_OK "Integrity checks passed for reseal prerequisites"
 	elif [ "$INTEGRITY_REPORT_HASH_STATE" = "UNTRUSTED (DETACHED SIGNATURE MISSING)" ] \
-	  && [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ] \
-	  && ! mount_boot; then
-      DEBUG "gate_reseal_with_integrity_report: boot device is missing. ignored per enabled CONFIG_IGNORE_MISSING_BOOT_DEV"
-      STATUS "Integrity checks passed for reseal prerequisites. Boot device is missing."
+		&& ! grep -q /boot /proc/mounts; then
+      DEBUG "gate_reseal_with_integrity_report: /boot is not mounted; diskless pass-branch"
+      STATUS "Integrity checks passed for reseal prerequisites. No /boot partition mounted."
 	else
 		DEBUG "returned from integrity report, now running investigation"
 		STATUS "Investigating integrity discrepancies before resealing"
@@ -274,8 +310,15 @@ gate_reseal_with_integrity_report() {
 		done
 	fi
 
-	if ! whiptail_warning --title 'Integrity Gate Passed' \
-		--yesno "Integrity checks completed.\n\nProceed with TOTP/HOTP reseal action?" 0 80; then
+	if [ "$ATTESTATION_KEY_MISMATCH" = "y" ] || [ "$ATTESTATION_UNAVAILABLE" = "y" ]; then
+		gate_title='Attestation Verification Failed'
+		gate_text="Attestation verification did not complete cleanly. This\nmachine's attestation is untrusted.\n\nProceed with the TOTP/HOTP reseal only if you have verified\nyour firmware out of band."
+	else
+		gate_title='Integrity Gate Passed'
+		gate_text="Integrity checks completed.\n\nProceed with TOTP/HOTP reseal action?"
+	fi
+	if ! whiptail_warning --title "$gate_title" \
+		--yesno "$gate_text" 0 80; then
 		return 1
 	fi
 	INTEGRITY_GATE_REQUIRED="n"
@@ -380,6 +423,10 @@ update_totp() {
 			local totp_menu_text
 			INTEGRITY_GATE_REQUIRED="y"
 			BG_COLOR_MAIN_MENU="error"
+			if [ "${INTEGRITY_REPORT_ALREADY_SHOWN:-0}" != "1" ]; then
+				report_integrity_measurements
+				export INTEGRITY_REPORT_ALREADY_SHOWN=1
+			fi
 			if [ "$skip_to_menu" = "true" ]; then
 				return 1 # Already asked to skip to menu from a prior error
 			fi
@@ -416,6 +463,7 @@ EOF
 			option=$(cat /tmp/whiptail)
 			case "$option" in
 			g)
+				gate_regeneration_if_provisioned
 				if tpm_reset_required; then
 					debug_tpm_reset_required_state
 					whiptail_error --title 'ERROR: TPM Reset Required' \
@@ -569,6 +617,7 @@ update_hotp() {
 		option=$(cat /tmp/whiptail)
 		case "$option" in
 		g)
+			gate_regeneration_if_provisioned
 			if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
 				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
 				if generate_totp_hotp; then
@@ -582,7 +631,12 @@ update_hotp() {
 						[ $hotp_rc -eq 0 ] && HOTP="Success"
 					fi
 					BG_COLOR_MAIN_MENU="normal"
-					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
 				fi
 			fi
 			;;
@@ -593,6 +647,10 @@ update_hotp() {
 		return
 	elif [[ "$HOTP" = "Invalid code" ]]; then
 		INTEGRITY_GATE_REQUIRED="y"
+		if [ "${INTEGRITY_REPORT_ALREADY_SHOWN:-0}" != "1" ]; then
+			report_integrity_measurements
+			export INTEGRITY_REPORT_ALREADY_SHOWN=1
+		fi
 		STATUS "HOTP failed - verify TOTP against your phone to confirm TPM integrity, then press Escape to continue"
 		show_totp_until_esc
 		local hotp_error_msg
@@ -607,6 +665,7 @@ update_hotp() {
 		option=$(cat /tmp/whiptail)
 		case "$option" in
 		g)
+			gate_regeneration_if_provisioned
 			if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
 				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
 				if generate_totp_hotp; then
@@ -620,7 +679,12 @@ update_hotp() {
 						[ $hotp_rc -eq 0 ] && HOTP="Success"
 					fi
 					BG_COLOR_MAIN_MENU="normal"
-					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
 				fi
 			fi
 			;;
@@ -900,11 +964,20 @@ show_tpm_totp_hotp_options_menu() {
 	option=$(cat /tmp/whiptail)
 	case "$option" in
 	g)
-		if gate_reseal_with_integrity_report && generate_totp_hotp; then
-			reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
-			# If reseal did not reboot (no LUKS devices), refresh display so
-			# the user sees the new TOTP/HOTP state without a manual 'r'
-			update_totp && update_hotp || true
+		gate_regeneration_if_provisioned
+		if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
+			--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+			if generate_totp_hotp; then
+				# Nothing to reseal without a /boot partition: skip the
+				# disk-key reseal (and its /boot signing prompts) on the
+				# diskless path instead of dropping to recovery.
+				if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+				fi
+				# If reseal did not reboot (no LUKS devices), refresh display so
+				# the user sees the new TOTP/HOTP state without a manual 'r'
+				update_totp && update_hotp || true
+			fi
 		fi
 		;;
 	# "Reset the TPM" from the TPM/TOTP/HOTP options whiptail menu.

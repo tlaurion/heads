@@ -328,11 +328,23 @@ report_integrity_measurements() {
 	# Detached signature trust must be established before any hash files are trusted.
 	signature_state="UNVERIFIED"
 	if [ ! -r /boot/kexec.sig ]; then
-		signature_state="MISSING SIGNATURE FILE"
+		if grep -q /boot /proc/mounts; then
+			signature_state="MISSING SIGNATURE FILE"
+			DEBUG "report_integrity_measurements: /boot/kexec.sig is missing"
+			sig_detail="/boot/kexec.sig does not exist - /boot files cannot be verified as authentic."
+			sig_guidance="If unexpected, stop and restore a known-good /boot. If expected, choose: Investigate discrepancies -> Update checksums now."
+		else
+			# Diskless state: /boot is not mounted, so there is no
+			# signature to miss — firmware-only attestation, not an
+			# alarm. hash_state keeps its machine-consumed value
+			# below (the reseal gate's ignore-missing-boot-dev
+			# branch matches it).
+			signature_state="No /boot partition mounted"
+			DEBUG "report_integrity_measurements: /boot not mounted, no signature to check"
+			sig_detail="/boot is not mounted, so there are no /boot files to verify yet."
+			sig_guidance="Install an OS with a separate /boot partition, then sign it from the Options menu."
+		fi
 		hash_state="UNTRUSTED (DETACHED SIGNATURE MISSING)"
-		DEBUG "report_integrity_measurements: /boot/kexec.sig is missing"
-		sig_detail="/boot/kexec.sig does not exist - /boot files cannot be verified as authentic."
-		sig_guidance="If unexpected, stop and restore a known-good /boot. If expected, choose: Investigate discrepancies -> Update checksums now."
 	elif detached_kexec_signature_valid /boot; then
 		signature_state="VERIFIED"
 		# detached_kexec_signature_valid confirms trust of kexec*.txt; load those trusted references.
@@ -421,11 +433,31 @@ report_integrity_measurements() {
 				STATUS_OK "Signing key verified on $DONGLE_BRAND"
 			else
 				signing_key_state="DONGLE KEY NOT ROM-TRUSTED"
-				signing_key_guidance="$DONGLE_BRAND has a signing key that does not match this firmware's trusted key. OEM Factory Reset / Re-Ownership is required to establish new trusted ownership."
+				if grep -q /boot /proc/mounts; then
+					signing_key_guidance="$DONGLE_BRAND has a signing key that does not match this firmware's trusted key. OEM Factory Reset / Re-Ownership is required to establish new trusted ownership."
+				else
+					signing_key_guidance="$DONGLE_BRAND has a signing key that does not match this firmware's trusted key. Stop and investigate out of band, then contact your OEM. Do not reprovision from this state."
+				fi
 			fi
 		fi
 	fi
 	DEBUG "report_integrity_measurements: signing_key_state=$signing_key_state card_sig_fpr=${_card_sig_fpr:-none}"
+
+	# The report is the single red-detection point: a substituted dongle's
+	# key mismatch and the unsealable-secret-with-matching-key tamper
+	# signal engage the integrity gate here; both flags are boot-lifetime
+	# by design (fail-closed) and the arms never touch them. The crux
+	# signature requires the sealed secret to exist: a fresh machine's
+	# UNAVAILABLE (no sealed object at 0x81004d47) is the expected
+	# first-boot state, not tamper.
+	local attestation_unavailable_state="n"
+	if [ "$signing_key_state" = "DONGLE KEY NOT ROM-TRUSTED" ]; then
+		INTEGRITY_GATE_REQUIRED="y"; ATTESTATION_KEY_MISMATCH="y"; BG_COLOR_MAIN_MENU="error"
+	elif [ "$totp_state" = "UNAVAILABLE" ] && [ "$signing_key_state" = "DONGLE MATCHES ROM-TRUSTED KEY" ] \
+		&& [ "$CONFIG_TPM2_TOOLS" = "y" ] && tpm2 readpublic -Q -c 0x81004d47 >/dev/null 2>&1; then
+		INTEGRITY_GATE_REQUIRED="y"; ATTESTATION_UNAVAILABLE="y"; BG_COLOR_MAIN_MENU="error"
+		attestation_unavailable_state="y"
+	fi
 
 	# Build display-friendly variants of TOTP/HOTP state for the report
 	local totp_display hotp_display
@@ -433,6 +465,11 @@ report_integrity_measurements() {
 	UNAVAILABLE)
 		if tpm_reset_required; then
 			totp_display="SEALED SECRET UNAVAILABLE - TPM reset required (rollback counter cannot be verified)"
+		# The tamper display likewise requires the sealed secret to
+		# exist; a fresh machine shows the plain expected-state line.
+		elif [ "$signing_key_state" = "DONGLE MATCHES ROM-TRUSTED KEY" ] \
+			&& [ "$CONFIG_TPM2_TOOLS" = "y" ] && tpm2 readpublic -Q -c 0x81004d47 >/dev/null 2>&1; then
+			totp_display="The sealed secret is unavailable, but the dongle key matches the\nROM. If you just reflashed your firmware, generate a new secret to\nrecover. If you did not, this could indicate tampering. Stop and\nverify out of band."
 		else
 			totp_display="SEALED SECRET UNAVAILABLE - Reseal required (expected after TPM reset, re-ownership, or firmware update)"
 		fi
@@ -519,10 +556,22 @@ report_integrity_measurements() {
 	fi
 
 	if [ "$signing_key_state" = "DONGLE KEY NOT ROM-TRUSTED" ]; then
+		local report_menu_i=() report_menu_h=5
+		if grep -q /boot /proc/mounts; then
+			report_menu_i=('i' ' Investigate discrepancies -->')
+			report_menu_h=6
+		fi
+		local report_menu_t=()
+		if { tpm_reset_required || [ "$attestation_unavailable_state" = "y" ]; } && command -v reset_tpm >/dev/null 2>&1; then
+			report_menu_t=('t' ' Reset the TPM')
+			report_menu_h=$((report_menu_h + 1))
+		fi
 		while true; do
 			whiptail_type $BG_COLOR_MAIN_MENU --title 'Measured Integrity Report' \
-				--menu "$menu_msg" 0 80 5 \
-				'i' ' Investigate discrepancies -->' \
+				--menu "$msg" 0 80 $report_menu_h \
+				"${report_menu_i[@]}" \
+				'k' ' Show key comparison' \
+				"${report_menu_t[@]}" \
 				'r' ' Replace GPG key in current ROM and reflash' \
 				'o' ' OEM Factory Reset / Re-Ownership' \
 				'K' ' Reprovision USB Security dongle from GPG key backup' \
@@ -535,6 +584,21 @@ report_integrity_measurements() {
 					report_integrity_measurements
 					return
 				fi
+				;;
+			k)
+				whiptail_type $BG_COLOR_MAIN_MENU --title 'Key Comparison' \
+					--msgbox "Firmware trusted keys (ROM keyring):\n\n$(gpg -k 2>/dev/null)\n\n${DONGLE_BRAND} signing key fingerprint:\n${_card_sig_fpr:-not detected}\n\nResult: $signing_key_state" 0 80
+				;;
+			t)
+				if reset_tpm && update_totp && BG_COLOR_MAIN_MENU="normal"; then
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
+				fi
+				return 0
 				;;
 			r)
 				gpg_replace_key_reflash
@@ -555,10 +619,27 @@ report_integrity_measurements() {
 			esac
 		done
 	else
+		local report_menu_i=() report_menu_h=2
+		if grep -q /boot /proc/mounts; then
+			report_menu_i=('i' ' Investigate discrepancies -->')
+			report_menu_h=3
+		fi
+		local report_menu_g=() report_menu_t=()
+		if [ "$attestation_unavailable_state" = "y" ] && command -v generate_totp_hotp >/dev/null 2>&1; then
+			report_menu_g=('g' ' Generate new TOTP/HOTP secret')
+			report_menu_h=$((report_menu_h + 1))
+		fi
+		if { tpm_reset_required || [ "$attestation_unavailable_state" = "y" ]; } && command -v reset_tpm >/dev/null 2>&1; then
+			report_menu_t=('t' ' Reset the TPM')
+			report_menu_h=$((report_menu_h + 1))
+		fi
 		while true; do
 			whiptail_type $BG_COLOR_MAIN_MENU --title 'Measured Integrity Report' \
-				--menu "$menu_msg" 0 80 2 \
-				'i' ' Investigate discrepancies -->' \
+				--menu "$menu_msg" 0 80 $report_menu_h \
+				"${report_menu_i[@]}" \
+				'k' ' Show key comparison' \
+				"${report_menu_g[@]}" \
+				"${report_menu_t[@]}" \
 				'c' ' Continue' \
 				2>/tmp/whiptail || return 0
 			report_option=$(cat /tmp/whiptail)
@@ -568,6 +649,37 @@ report_integrity_measurements() {
 					report_integrity_measurements
 					return
 				fi
+				;;
+			k)
+				whiptail_type $BG_COLOR_MAIN_MENU --title 'Key Comparison' \
+					--msgbox "Firmware trusted keys (ROM keyring):\n\n$(gpg -k 2>/dev/null)\n\n${DONGLE_BRAND} signing key fingerprint:\n${_card_sig_fpr:-not detected}\n\nResult: $signing_key_state" 0 80
+				;;
+			g)
+				gate_regeneration_if_provisioned
+				if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
+					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+					if generate_totp_hotp; then
+						update_totp || true
+						BG_COLOR_MAIN_MENU="normal"
+						# Nothing to reseal without a /boot partition: skip the
+						# disk-key reseal (and its /boot signing prompts) on the
+						# diskless path instead of dropping to recovery.
+						if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+							reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						fi
+					fi
+				fi
+				;;
+			t)
+				if reset_tpm && update_totp && BG_COLOR_MAIN_MENU="normal"; then
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
+				fi
+				return 0
 				;;
 			*)
 				return 0
