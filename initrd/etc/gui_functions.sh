@@ -520,8 +520,27 @@ report_integrity_measurements() {
 		fi
 	fi
 	msg="Measured Integrity Report\n\n$report_body"
+	# Derive the recommended action once; the body block and the
+	# menu's lead entry use the same conditions. The marker branch's
+	# body already names the reset requirement and the crux body
+	# carries the disjunction as its sole prescription, so neither
+	# gets a block: one prescription, stated once, per state.
+	local report_recommended=""
+	if tpm_reset_required && command -v reset_tpm >/dev/null 2>&1; then
+		:
+	elif [ "$attestation_unavailable_state" = "y" ] && command -v generate_totp_hotp >/dev/null 2>&1; then
+		:
+	elif grep -q /boot /proc/mounts; then
+		report_recommended="Recommended first step:\n - Investigate discrepancies"
+	else
+		report_recommended="Recommended first step:\n - Continue"
+	fi
+	local report_recommended_tail=""
+	if [ -n "$report_recommended" ]; then
+		report_recommended_tail="\n\n$report_recommended"
+	fi
 	# menu_msg omits the guidance paragraphs to keep the dialog within terminal height
-	menu_msg="Measured Integrity Report\n\nDate: $date_now\nTOTP: $totp_display\nHOTP: $hotp_display\n\nBoot signature (/boot/kexec.sig): $signature_state\n$sig_detail\nBoot files: $hash_state\n$DONGLE_BRAND key: $signing_key_state\n\nChoose an action:"
+	menu_msg="Measured Integrity Report\n\nDate: $date_now\nTOTP: $totp_display\nHOTP: $hotp_display\n\nBoot signature (/boot/kexec.sig): $signature_state\n$sig_detail\nBoot files: $hash_state\n$DONGLE_BRAND key: $signing_key_state$report_recommended_tail\n\nChoose an action:"
 
 	if [ "$hash_state" = "OK" ] && [ "$signing_key_state" = "DONGLE MATCHES ROM-TRUSTED KEY" ]; then
 		whiptail_type $BG_COLOR_MAIN_MENU --title 'Measured Integrity Report' \
@@ -556,6 +575,23 @@ report_integrity_measurements() {
 	fi
 
 	if [ "$signing_key_state" = "DONGLE KEY NOT ROM-TRUSTED" ]; then
+		# One prescription per state: the mounted body's guidance
+		# already prescribes re-ownership, so only the marker-set case
+		# (whose lead is the reset) carries a block; diskless leads
+		# with the comparison, which the body does not name.
+		local red_recommended red_menu_msg
+		red_recommended=""
+		if grep -q /boot /proc/mounts; then
+			if tpm_reset_required && command -v reset_tpm >/dev/null 2>&1; then
+				red_recommended="Recommended first step:\n - Reset the TPM"
+			fi
+		else
+			red_recommended="Recommended first step:\n - Show key comparison"
+		fi
+		red_menu_msg="$msg"
+		if [ -n "$red_recommended" ]; then
+			red_menu_msg="$red_menu_msg\n\n$red_recommended"
+		fi
 		local report_menu_i=() report_menu_h=5
 		if grep -q /boot /proc/mounts; then
 			report_menu_i=('i' ' Investigate discrepancies -->')
@@ -566,14 +602,32 @@ report_integrity_measurements() {
 			report_menu_t=('t' ' Reset the TPM')
 			report_menu_h=$((report_menu_h + 1))
 		fi
+		# Mounted: the state's prescription leads (reset when the marker
+		# is set, else re-ownership, which the guidance itself names).
+		# Diskless: the comparison leads the investigation; the
+		# do-not-reprovision guidance stands.
+		local report_menu_lead=() report_menu_k=('k' ' Show key comparison') report_menu_o=('o' ' OEM Factory Reset / Re-Ownership')
+		if grep -q /boot /proc/mounts; then
+			if [ ${#report_menu_t[@]} -gt 0 ]; then
+				report_menu_lead=("${report_menu_t[@]}")
+				report_menu_t=()
+			else
+				report_menu_lead=("${report_menu_o[@]}")
+				report_menu_o=()
+			fi
+		else
+			report_menu_lead=("${report_menu_k[@]}")
+			report_menu_k=()
+		fi
 		while true; do
 			whiptail_type $BG_COLOR_MAIN_MENU --title 'Measured Integrity Report' \
-				--menu "$msg" 0 80 $report_menu_h \
+				--menu "$red_menu_msg" 0 80 $report_menu_h \
+				"${report_menu_lead[@]}" \
 				"${report_menu_i[@]}" \
-				'k' ' Show key comparison' \
+				"${report_menu_k[@]}" \
 				"${report_menu_t[@]}" \
 				'r' ' Replace GPG key in current ROM and reflash' \
-				'o' ' OEM Factory Reset / Re-Ownership' \
+				"${report_menu_o[@]}" \
 				'K' ' Reprovision USB Security dongle from GPG key backup' \
 				'c' ' Continue' \
 				2>/tmp/whiptail || return 0
@@ -633,14 +687,33 @@ report_integrity_measurements() {
 			report_menu_t=('t' ' Reset the TPM')
 			report_menu_h=$((report_menu_h + 1))
 		fi
+		# Lead with the machine's recommended action for this state:
+		# reset when the marker is set, generate on the crux, investigate
+		# when mounted, continue when green. Keyed on the marker itself so
+		# the crux's widened t entry never steals the generate lead.
+		local report_menu_lead=() report_menu_c=('c' ' Continue')
+		if tpm_reset_required && command -v reset_tpm >/dev/null 2>&1; then
+			report_menu_lead=("${report_menu_t[@]}")
+			report_menu_t=()
+		elif [ ${#report_menu_g[@]} -gt 0 ]; then
+			report_menu_lead=("${report_menu_g[@]}")
+			report_menu_g=()
+		elif [ ${#report_menu_i[@]} -gt 0 ]; then
+			report_menu_lead=("${report_menu_i[@]}")
+			report_menu_i=()
+		else
+			report_menu_lead=('c' ' Continue')
+			report_menu_c=()
+		fi
 		while true; do
 			whiptail_type $BG_COLOR_MAIN_MENU --title 'Measured Integrity Report' \
 				--menu "$menu_msg" 0 80 $report_menu_h \
+				"${report_menu_lead[@]}" \
 				"${report_menu_i[@]}" \
 				'k' ' Show key comparison' \
 				"${report_menu_g[@]}" \
 				"${report_menu_t[@]}" \
-				'c' ' Continue' \
+				"${report_menu_c[@]}" \
 				2>/tmp/whiptail || return 0
 			report_option=$(cat /tmp/whiptail)
 			case "$report_option" in
@@ -658,7 +731,7 @@ report_integrity_measurements() {
 				export INTEGRITY_REPORT_ALREADY_SHOWN=1
 				gate_regeneration_if_provisioned
 				if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 					if generate_totp_hotp; then
 						update_totp || true
 						BG_COLOR_MAIN_MENU="normal"

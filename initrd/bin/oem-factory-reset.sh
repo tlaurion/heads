@@ -899,7 +899,7 @@ else
 fi
 oem_reset_warning_text="        This operation will automatically:\n$TPM_STR          * ERASE any keys or PINs on the GPG smart card,\n            reset it to a factory state, generate new keys\n            and optionally set custom PIN(s)\n          * Add the new GPG key to the firmware and reflash it\n$BOOT_SIGN_STR$BOOT_REQ_STR"
 if ! whiptail_warning --yesno "$oem_reset_warning_text" \
-	$HEIGHT $WIDTH $CONTINUE $CANCEL $CLEAR --title "$title_text"; then
+	$HEIGHT $WIDTH $CONTINUE $CANCEL $CLEAR --defaultno --title "$title_text"; then
 	exit 1
 fi
 

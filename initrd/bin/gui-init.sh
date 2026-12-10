@@ -101,6 +101,20 @@ mount_boot() {
 		fi
 		if [ "${LUKS_PARTITION_DETECTED:-n}" = "y" ]; then
 			boot_msg="An encrypted OS was detected but no separate /boot partition was found.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition.\n\nMost OS installers do not create this layout by default. Only DVD/live\nISOs that detect legacy boot (BIOS/CSM mode) will offer the correct\npartition scheme. Use 'Boot from USB' to boot a live ISO and reinstall\nyour OS with a separate /boot partition.\n\n${boot_guidance}How would you like to proceed?"
+			# This variant's body prescribes 'Boot from USB'; lead with it.
+			local _luks_args=('u' ' Boot from USB') _skip_next="n" _arg
+			for _arg in "${tpm_menu_args[@]}"; do
+				if [ "$_skip_next" = "y" ]; then
+					_skip_next="n"
+					continue
+				fi
+				if [ "$_arg" = "u" ]; then
+					_skip_next="y"
+					continue
+				fi
+				_luks_args+=("$_arg")
+			done
+			tpm_menu_args=("${_luks_args[@]}")
 		else
 			boot_msg="No bootable OS was found on any disk.\n\n$CONFIG_BRAND_NAME requires a separate, unencrypted /boot partition\ncontaining grub configuration files.\n\nIf you are installing an OS for the first time, use 'Boot from USB' to\nboot a live ISO. Only DVD/live ISOs that detect legacy boot (BIOS/CSM)\nwill offer the correct partition scheme with a separate /boot.\n\n${boot_guidance}How would you like to proceed?"
 		fi
@@ -155,7 +169,7 @@ mount_boot() {
 				whiptail_error --title 'ERROR: TPM Reset Required' \
 					--msgbox "Cannot generate a new TPM-backed TOTP/HOTP secret while TPM state is inconsistent.\n\nReset the TPM first (Options -> TPM/TOTP/HOTP Options -> Reset the TPM)." 0 80
 			elif gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 				if generate_totp_hotp; then
 					update_totp || true
 					BG_COLOR_MAIN_MENU="normal"
@@ -314,15 +328,17 @@ gate_reseal_with_integrity_report() {
 		done
 	fi
 
+	local gate_args=()
 	if [ "$ATTESTATION_KEY_MISMATCH" = "y" ] || [ "$ATTESTATION_UNAVAILABLE" = "y" ]; then
 		gate_title='Attestation Verification Failed'
 		gate_text="Attestation verification did not complete cleanly. This\nmachine's attestation is untrusted.\n\nProceed with the TOTP/HOTP reseal only if you have verified\nyour firmware out of band."
+		gate_args=(--defaultno)
 	else
 		gate_title='Integrity Gate Passed'
 		gate_text="Integrity checks completed.\n\nProceed with TOTP/HOTP reseal action?"
 	fi
 	if ! whiptail_warning --title "$gate_title" \
-		--yesno "$gate_text" 0 80; then
+		--yesno "$gate_text" 0 80 "${gate_args[@]}"; then
 		return 1
 	fi
 	INTEGRITY_GATE_REQUIRED="n"
@@ -340,7 +356,7 @@ generate_totp_hotp() {
 	fi
 	if [ "$CONFIG_TPM2_TOOLS" = "y" ] && ! tpm2 readpublic -Q -c 0x81000000 >/dev/null 2>&1; then
 		whiptail_error --title 'ERROR: TPM Not Initialized' \
-			--msgbox "The TPM has no primary key yet.\n\nRun OEM Factory Reset / Re-Ownership first (it resets the TPM and provisions the dongle), or Reset the TPM (Options -> TPM/TOTP/HOTP Options -> Reset the TPM), then generate your TOTP/HOTP secret." 0 80
+			--msgbox "The TPM has no primary key yet.\n\nIf you are setting up a delivered machine, run OEM Factory Reset / Re-Ownership. If you are re-provisioning an existing machine, run Reset the TPM, then generate your TOTP/HOTP secret." 0 80
 		return 1
 	fi
 	if [ "$CONFIG_TPM" != "y" ] && [ -x /bin/hotp_verification ]; then
@@ -474,7 +490,7 @@ EOF
 						--msgbox "Cannot generate a new TPM-backed TOTP/HOTP secret while TPM state is inconsistent.\n\nReset the TPM first (Options -> TPM/TOTP/HOTP Options -> Reset the TPM)." 0 80
 					return 1
 				elif gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+					--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 					if generate_totp_hotp; then
 						update_totp || true
 						BG_COLOR_MAIN_MENU="normal"
@@ -623,7 +639,7 @@ update_hotp() {
 		g)
 			gate_regeneration_if_provisioned
 			if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 				if generate_totp_hotp; then
 					update_totp || true
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
@@ -671,7 +687,7 @@ update_hotp() {
 		g)
 			gate_regeneration_if_provisioned
 			if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+				--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 				if generate_totp_hotp; then
 					update_totp || true
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
@@ -970,7 +986,7 @@ show_tpm_totp_hotp_options_menu() {
 	g)
 		gate_regeneration_if_provisioned
 		if gate_reseal_with_integrity_report && (whiptail_warning --title 'Generate new TOTP/HOTP secret' \
-			--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80); then
+			--yesno "This will erase your old secret and replace it with a new one!\n\nDo you want to proceed?" 0 80 --defaultno); then
 			if generate_totp_hotp; then
 				# Nothing to reseal without a /boot partition: skip the
 				# disk-key reseal (and its /boot signing prompts) on the
