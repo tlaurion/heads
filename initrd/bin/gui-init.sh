@@ -355,12 +355,22 @@ EOF
 					if generate_totp_hotp; then
 						update_totp || true
 						BG_COLOR_MAIN_MENU="normal"
-						# Nothing to reseal without a /boot partition: skip the
-						# disk-key reseal (and its /boot signing prompts) on the
-						# diskless path instead of dropping to recovery.
 						if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
 							reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						elif [ "$CONFIG_TPM" = "y" ]; then
+							# This command is the tail of update_totp(): its status becomes the
+							# function's return, consumed by 'update_totp && update_hotp' at the
+							# boot body and the menu Refresh path — nonzero skips the HOTP refresh.
+							# /boot not mountable on a TPM board: let reseal_tpm_disk_decryption_key
+							# apply its own mount/policy (recovery or CONFIG_IGNORE_MISSING_BOOT_DEV).
+							# reseal_tpm_disk_decryption_key: 1 on failure, or recovery() (never
+							# returns) when /boot is unmountable with the flag unset.
+							# prompt_missing_gpg_key_action: 1 when the flag skips it or the user
+							# returns to the menu. The trailing [ flag = y ] accepts that 1 so the
+							# intentional ignore-mode skip is not surfaced to the caller as a failure.
+							reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action || [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ]
 						fi
+						# no TPM and no /boot: nothing to reseal on this path.
 					fi
 				fi
 				;;
@@ -511,12 +521,15 @@ update_hotp() {
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
 					BG_COLOR_MAIN_MENU="normal"
-					# Nothing to reseal without a /boot partition: skip the
-					# disk-key reseal (and its /boot signing prompts) on the
-					# diskless path instead of dropping to recovery.
-					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null || [ "$CONFIG_TPM" = "y" ]; then
+						# A TPM board with /boot not mountable still reseals:
+						# reseal_tpm_disk_decryption_key applies its own mount/policy
+						# (recovery with the flag unset, or a documented return 1 under
+						# CONFIG_IGNORE_MISSING_BOOT_DEV). No caller consumes this status
+						# on this path, so no acceptance tail is needed.
 						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
 					fi
+					# no TPM and no /boot: nothing to reseal on this path.
 				fi
 			fi
 			;;
@@ -548,12 +561,15 @@ update_hotp() {
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
 					BG_COLOR_MAIN_MENU="normal"
-					# Nothing to reseal without a /boot partition: skip the
-					# disk-key reseal (and its /boot signing prompts) on the
-					# diskless path instead of dropping to recovery.
-					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null || [ "$CONFIG_TPM" = "y" ]; then
+						# A TPM board with /boot not mountable still reseals:
+						# reseal_tpm_disk_decryption_key applies its own mount/policy
+						# (recovery with the flag unset, or a documented return 1 under
+						# CONFIG_IGNORE_MISSING_BOOT_DEV). No caller consumes this status
+						# on this path, so no acceptance tail is needed.
 						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
 					fi
+					# no TPM and no /boot: nothing to reseal on this path.
 				fi
 			fi
 			;;
@@ -834,12 +850,15 @@ show_tpm_totp_hotp_options_menu() {
 	case "$option" in
 	g)
 		if gate_reseal_with_integrity_report && generate_totp_hotp; then
-			# Nothing to reseal without a /boot partition: skip the
-			# disk-key reseal (and its /boot signing prompts) on the
-			# diskless path instead of dropping to recovery.
-			if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+			if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null || [ "$CONFIG_TPM" = "y" ]; then
+				# A TPM board with /boot not mountable still reseals:
+				# reseal_tpm_disk_decryption_key applies its own mount/policy
+				# (recovery with the flag unset, or a documented return 1 under
+				# CONFIG_IGNORE_MISSING_BOOT_DEV). No caller consumes this status
+				# on this path, so no acceptance tail is needed.
 				reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
 			fi
+			# no TPM and no /boot: nothing to reseal on this path.
 			# If reseal did not reboot (no LUKS devices), refresh display so
 			# the user sees the new TOTP/HOTP state without a manual 'r'
 			update_totp && update_hotp || true
