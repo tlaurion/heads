@@ -17,6 +17,10 @@ On boards without a TPM the secret is derived (see [security-model.md](security-
 The HOTP counter is stored in the TPM or on /boot if there is no TPM
 (see [security-model.md](security-model.md) and [tpm.md](tpm.md)).
 
+On boards without a TPM the counter lives in /boot, so HOTP verification
+requires a disk with a /boot partition; before an OS is installed the
+boot menu reports HOTP as Unverified.
+
 ## NK3 `info` command output and exit codes
 
 `hotp_verification info` communicates over CCID (NK3) or HID (Pro/Storage/Librem
