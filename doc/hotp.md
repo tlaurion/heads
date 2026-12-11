@@ -19,7 +19,9 @@ The HOTP counter is stored in the TPM or on /boot if there is no TPM
 
 On boards without a TPM the counter lives in /boot, so HOTP verification
 requires a disk with a /boot partition; before an OS is installed the
-boot menu reports HOTP as Unverified.
+boot menu reports HOTP as Unverified. The GUI first attempts a
+read-only mount of the configured boot device, so Unverified means no
+accessible /boot, not merely an unmounted one.
 
 ## NK3 `info` command output and exit codes
 
