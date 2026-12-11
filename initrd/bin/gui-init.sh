@@ -424,6 +424,16 @@ update_hotp() {
 	# Unseal HOTP secret from TPM once; if this fails don't proceed at all
 	HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 	if [ -z "$HOTP" ]; then
+		if [ "$CONFIG_TPM" != "y" ] && ! grep -q /boot /proc/mounts; then
+			# No TPM and no /boot mounted: the HOTP counter lives in a
+			# /boot file, so no code can be obtained on this board.
+			# Report HOTP as Unverified instead of asking for a dongle
+			# retry that cannot succeed.
+			DEBUG "update_hotp: no TPM and /boot not mounted; reporting HOTP as Unverified"
+			HOTP="Unverified"
+			BG_COLOR_MAIN_MENU="warning"
+			return
+		fi
 		WARN "Unable to unseal HOTP secret from TPM"
 		HOTP="Error checking code, Insert $DONGLE_BRAND and retry"
 		BG_COLOR_MAIN_MENU="warning"
