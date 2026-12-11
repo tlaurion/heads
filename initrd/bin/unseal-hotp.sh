@@ -11,7 +11,7 @@ mount_boot_or_die() {
 	# Mount local disk if it is not already mounted
 	if ! grep -q /boot /proc/mounts; then
 		mount -o ro /boot ||
-			DIE "Unable to mount /boot"
+			fail_unseal "Unable to mount /boot" || exit 1
 	fi
 }
 
