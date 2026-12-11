@@ -355,7 +355,12 @@ EOF
 					if generate_totp_hotp; then
 						update_totp || true
 						BG_COLOR_MAIN_MENU="normal"
-						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						# Nothing to reseal without a /boot partition: skip the
+						# disk-key reseal (and its /boot signing prompts) on the
+						# diskless path instead of dropping to recovery.
+						if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+							reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+						fi
 					fi
 				fi
 				;;
@@ -498,7 +503,12 @@ update_hotp() {
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
 					BG_COLOR_MAIN_MENU="normal"
-					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
 				fi
 			fi
 			;;
@@ -530,7 +540,12 @@ update_hotp() {
 					HOTP=$(HEADS_NONFATAL_UNSEAL=y unseal-hotp.sh)
 					[ -n "$HOTP" ] && hotp_verification check "$HOTP" >/dev/null 2>&1 && HOTP="Success"
 					BG_COLOR_MAIN_MENU="normal"
-					reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					# Nothing to reseal without a /boot partition: skip the
+					# disk-key reseal (and its /boot signing prompts) on the
+					# diskless path instead of dropping to recovery.
+					if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+						reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+					fi
 				fi
 			fi
 			;;
@@ -811,7 +826,12 @@ show_tpm_totp_hotp_options_menu() {
 	case "$option" in
 	g)
 		if gate_reseal_with_integrity_report && generate_totp_hotp; then
-			reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+			# Nothing to reseal without a /boot partition: skip the
+			# disk-key reseal (and its /boot signing prompts) on the
+			# diskless path instead of dropping to recovery.
+			if grep -q /boot /proc/mounts || mount -o ro /boot 2>/dev/null; then
+				reseal_tpm_disk_decryption_key || prompt_missing_gpg_key_action
+			fi
 			# If reseal did not reboot (no LUKS devices), refresh display so
 			# the user sees the new TOTP/HOTP state without a manual 'r'
 			update_totp && update_hotp || true
