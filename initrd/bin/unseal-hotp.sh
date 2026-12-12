@@ -21,11 +21,11 @@ TRACE_FUNC
 # the Heads rollback counter, to avoid sharing one counter.
 # get the current value of the HOTP counter from the file
 if [ "$CONFIG_TPM" != "y" ]; then
-  mount_boot_or_die
+	mount_boot_or_die
 fi
 
 if ! hotp_counter_value="$(read_hotp_counter)"; then
-  # fail_unseal was already called now we just exit
+	# fail_unseal was already called now we just exit
 	exit 1
 fi
 

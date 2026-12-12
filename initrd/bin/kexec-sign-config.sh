@@ -196,11 +196,11 @@ for tries in 1 2 3; do
 		# old file set.
 		rm -f "$paramsdir/kexec_primhdl_hash.txt" 2>/dev/null
 		# cleanup outdated files that were never signed
-    # on boards without a TPM we still use kexec_hotp_counter
-    if [ "$CONFIG_TPM" = "y" ]; then
-      rm -f "$paramsdir/kexec_hotp_counter" 2>/dev/null
-    fi
-    rm -f "$paramsdir/kexec_hotp_key" 2>/dev/null
+		# on boards without a TPM we still use kexec_hotp_counter
+		if [ "$CONFIG_TPM" = "y" ]; then
+			rm -f "$paramsdir/kexec_hotp_counter" 2>/dev/null
+		fi
+		rm -f "$paramsdir/kexec_hotp_key" 2>/dev/null
 
 		# Validate the final config in paramsdir
 		DEBUG "kexec-sign-config.sh: calling check_config $paramsdir"

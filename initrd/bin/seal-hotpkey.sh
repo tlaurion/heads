@@ -31,14 +31,14 @@ else
 	STATUS "Deriving HOTP secret from ROM hash"
 	secret_from_rom_hash >"$HOTP_SECRET" || DIE "Reading ROM failed"
 	STATUS_OK "HOTP secret derived from ROM hash"
-  mount_boot || exit 1
+	mount_boot || exit 1
 fi
 
 create_hotp_counter || DIE "Unable to create HOTP counter in TPM"
 # we have to re-read it because the value might not be 1 for TPM2 as there may have been a former counter
 # and we will initialize at least at that value
 if ! hotp_counter_value="$(read_hotp_counter)"; then
-  # fail_unseal was already called now we just exit
+	# fail_unseal was already called now we just exit
 	exit 1
 fi
 

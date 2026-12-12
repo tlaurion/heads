@@ -1674,10 +1674,10 @@ reseal_tpm_disk_decryption_key() {
 
 	if ! grep -q /boot /proc/mounts; then
 		if ! mount -o ro /boot; then
-      if [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ]; then
-        return 1
-      else
-        recovery "Unable to mount /boot"
+			if [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ]; then
+				return 1
+			else
+				recovery "Unable to mount /boot"
 			fi
 		fi
 	fi
@@ -2138,196 +2138,196 @@ preflight_rollback_counter_before_reseal() {
 
 # Read PCR 0-3, calcfuturepcr 4, and read pcr 7
 read_totp_pcr(){
-  local PCR_FILE
-  PCR_FILE=${1:-"/tmp/secret/pcrf.bin"}
-  DEBUG "Sealing to TPM with actual state of PCR0-3"
-  tpmr.sh pcrread 0 "$PCR_FILE"
-  tpmr.sh pcrread -a 1 "$PCR_FILE"
-  tpmr.sh pcrread -a 2 "$PCR_FILE"
-  tpmr.sh pcrread -a 3 "$PCR_FILE"
-  DEBUG "Sealing to TPM with boot state of PCR4 (Going to recovery shell extends PCR4)"
-  # pcr 4 is expected to either:
-  #  zero on bare coreboot+linuxboot on x86 (before any boot path extend)
-  #  already extended on ppc64 per BOOTKERNEL (skiboot) which boots heads.
-  # Read from event log to catch both cases, even when called from recovery shell.
-  tpmr.sh calcfuturepcr 4 >>"$PCR_FILE"
-  # pcr 5 (kernel modules loaded) is not measured at sealing/unsealing of totp
-  DEBUG "Sealing to TPM neglecting PCR5 involvement (Dynamically loaded kernel modules are not firmware integrity attestation related)"
-  # pcr 6 (drive LUKS header) is not measured at sealing/unsealing of totp
-  DEBUG "Sealing to TPM without PCR6 involvement (LUKS header consistency is not firmware integrity attestation related)"
-  # pcr 7 is containing measurements of user injected stuff in cbfs
-  DEBUG "Sealing to TPM with actual state of PCR7 (User injected stuff in cbfs)"
-  tpmr.sh pcrread -a 7 "$PCR_FILE"
+	local PCR_FILE
+	PCR_FILE=${1:-"/tmp/secret/pcrf.bin"}
+	DEBUG "Sealing to TPM with actual state of PCR0-3"
+	tpmr.sh pcrread 0 "$PCR_FILE"
+	tpmr.sh pcrread -a 1 "$PCR_FILE"
+	tpmr.sh pcrread -a 2 "$PCR_FILE"
+	tpmr.sh pcrread -a 3 "$PCR_FILE"
+	DEBUG "Sealing to TPM with boot state of PCR4 (Going to recovery shell extends PCR4)"
+	# pcr 4 is expected to either:
+	#  zero on bare coreboot+linuxboot on x86 (before any boot path extend)
+	#  already extended on ppc64 per BOOTKERNEL (skiboot) which boots heads.
+	# Read from event log to catch both cases, even when called from recovery shell.
+	tpmr.sh calcfuturepcr 4 >>"$PCR_FILE"
+	# pcr 5 (kernel modules loaded) is not measured at sealing/unsealing of totp
+	DEBUG "Sealing to TPM neglecting PCR5 involvement (Dynamically loaded kernel modules are not firmware integrity attestation related)"
+	# pcr 6 (drive LUKS header) is not measured at sealing/unsealing of totp
+	DEBUG "Sealing to TPM without PCR6 involvement (LUKS header consistency is not firmware integrity attestation related)"
+	# pcr 7 is containing measurements of user injected stuff in cbfs
+	DEBUG "Sealing to TPM with actual state of PCR7 (User injected stuff in cbfs)"
+	tpmr.sh pcrread -a 7 "$PCR_FILE"
 }
 
 # create or reseal incremented HOTP counter to TPM1.2 boards
 seal_tpm1_hotp_counter() {
-  TRACE_FUNC
-  local hotp_counter_value HOTP_COUNTER_FILE PCR_FILE TPM_SIZE TPM1_NVRAM_SPACE
-  TPM_SIZE=312
-  TPM1_NVRAM_SPACE=505a
-  HOTP_COUNTER_FILE="/tmp/hotp_counter_value"
-  PCR_FILE="/tmp/secret/pcrf.bin"
-  if [ "$CONFIG_TPM" != "y" ] || [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
-    DIE "Not a TPM1.2 board. Please report this bug."
-  fi
-  if [ -z "${1+x}" ]; then
-    DIE "No HOTP counter value passed"
-  fi
-  hotp_counter_value="$1"
-  echo "$hotp_counter_value" > "$HOTP_COUNTER_FILE" || DIE "Unable to write hotp counter value to tmp file"
-  INFO "TPM: Reading PCR values for HOTP counter sealing policy"
-  read_totp_pcr "$PCR_FILE"
-  if ! tpmr.sh seal "$HOTP_COUNTER_FILE" "$TPM1_NVRAM_SPACE" 0,1,2,3,4,7 "$PCR_FILE" "$TPM_SIZE" ""; then
-    DIE "Unable to increment HOTP counter to TPM1 NVRAM; reset the TPM (Options -> TPM/TOTP/HOTP Options -> Reset the TPM in the GUI) and try again."
-  fi
-  rm -f "$PCR_FILE" 2>/dev/null
-  rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
-  return 0
+	TRACE_FUNC
+	local hotp_counter_value HOTP_COUNTER_FILE PCR_FILE TPM_SIZE TPM1_NVRAM_SPACE
+	TPM_SIZE=312
+	TPM1_NVRAM_SPACE=505a
+	HOTP_COUNTER_FILE="/tmp/hotp_counter_value"
+	PCR_FILE="/tmp/secret/pcrf.bin"
+	if [ "$CONFIG_TPM" != "y" ] || [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
+		DIE "Not a TPM1.2 board. Please report this bug."
+	fi
+	if [ -z "${1+x}" ]; then
+		DIE "No HOTP counter value passed"
+	fi
+	hotp_counter_value="$1"
+	echo "$hotp_counter_value" > "$HOTP_COUNTER_FILE" || DIE "Unable to write hotp counter value to tmp file"
+	INFO "TPM: Reading PCR values for HOTP counter sealing policy"
+	read_totp_pcr "$PCR_FILE"
+	if ! tpmr.sh seal "$HOTP_COUNTER_FILE" "$TPM1_NVRAM_SPACE" 0,1,2,3,4,7 "$PCR_FILE" "$TPM_SIZE" ""; then
+		DIE "Unable to increment HOTP counter to TPM1 NVRAM; reset the TPM (Options -> TPM/TOTP/HOTP Options -> Reset the TPM in the GUI) and try again."
+	fi
+	rm -f "$PCR_FILE" 2>/dev/null
+	rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
+	return 0
 }
 
 # create the hotp_counter initialized with 0
 create_hotp_counter() {
 	TRACE_FUNC
-  STATUS "Creating HOTP counter"
+	STATUS "Creating HOTP counter"
 	if [ "$CONFIG_TPM" != "y" ]; then
-	  # we have to store the HOTP counter in a /boot file instead of the TPM.
-    HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
-    mount -o remount,rw /boot
-    echo "0" > "$HOTP_COUNTER_BOOT" ||
-      DIE "Unable to create hotp counter file"
-    mount -o remount,ro /boot
-  elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
-    local LABEL rc hotp_created_counter_id TPM2_HOTP_COUNTER_ID PCR_FILE
-    TPM2_HOTP_COUNTER_ID=11fe23d
-    LABEL="hotp_counter"
-    PCR_FILE="/tmp/secret/pcrf.bin"
-    read_totp_pcr "$PCR_FILE"
-    DEBUG "Invoking tpmr.sh counter_delete with label $LABEL"
-    # make sure the counter does not exist yet. if so delete it. errors are ignored.
-    tpmr.sh counter_delete -pwdc '' -la "$LABEL" -ix "$TPM2_HOTP_COUNTER_ID"
-    DEBUG "Invoking tpmr.sh counter_create with label $LABEL"
-    # run it, then record the exit status explicitly; the '!' operator
-    # cannot be used because it would hide the real return code.
-    # Stderr (TPM2 errors) goes to SINK_LOG for debugging.
-    # Wrapped in subshell to avoid set -e killing the script on non-zero exit.
-    # make the index non-random. we cannot store it.
-    (
-      set +e
-      tpmr.sh counter_create \
-        -pwdc '' \
-        -pcrl "0,1,2,3,4,7" \
-        -pcrf "$PCR_FILE" \
-        -la "$LABEL" \
-        -ix "$TPM2_HOTP_COUNTER_ID" \
-        >/tmp/counter 2> >(tee >(SINK_LOG "tpm counter_create stderr") >&2)
-      echo $? > /tmp/counter_create_rc
-    )
-    rc=$(cat /tmp/counter_create_rc)
-    rm -f "$PCR_FILE" 2>/dev/null
-    if [ "$rc" -ne 0 ]; then
-      DEBUG "tpmr.sh counter_create failed with status $rc"
-      DIE "Unable to create HOTP counter; TPM appears to be in a bad state. Perform OEM Factory Reset / re-ownership and try again."
-    fi
-    hotp_created_counter_id=$(cut -d: -f1 </tmp/counter | tr -d '\n')
-    if [ "$hotp_created_counter_id" != "$TPM2_HOTP_COUNTER_ID" ]; then
-      DEBUG "Expected index: $TPM2_HOTP_COUNTER_ID. But got: $hotp_created_counter_id"
-      DIE "Failed to create HOTP counter at the correct index. Please report this bug."
-    fi
-    DEBUG "Created new HOTP counter: $hotp_created_counter_id"
-  else
-    # TPM1.2
-    seal_tpm1_hotp_counter 0
-  fi
-  # the initial increment is necessary to properly initialize TPM2 counters.
-  increment_hotp_counter 0 || DIE "Could not increment HOTP counter to complete initialization"
-  STATUS_OK "HOTP counter created successfully"
-  return 0
+		# we have to store the HOTP counter in a /boot file instead of the TPM.
+		HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
+		mount -o remount,rw /boot
+		echo "0" > "$HOTP_COUNTER_BOOT" ||
+			DIE "Unable to create hotp counter file"
+		mount -o remount,ro /boot
+	elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
+		local LABEL rc hotp_created_counter_id TPM2_HOTP_COUNTER_ID PCR_FILE
+		TPM2_HOTP_COUNTER_ID=11fe23d
+		LABEL="hotp_counter"
+		PCR_FILE="/tmp/secret/pcrf.bin"
+		read_totp_pcr "$PCR_FILE"
+		DEBUG "Invoking tpmr.sh counter_delete with label $LABEL"
+		# make sure the counter does not exist yet. if so delete it. errors are ignored.
+		tpmr.sh counter_delete -pwdc '' -la "$LABEL" -ix "$TPM2_HOTP_COUNTER_ID"
+		DEBUG "Invoking tpmr.sh counter_create with label $LABEL"
+		# run it, then record the exit status explicitly; the '!' operator
+		# cannot be used because it would hide the real return code.
+		# Stderr (TPM2 errors) goes to SINK_LOG for debugging.
+		# Wrapped in subshell to avoid set -e killing the script on non-zero exit.
+		# make the index non-random. we cannot store it.
+		(
+			set +e
+			tpmr.sh counter_create \
+				-pwdc '' \
+				-pcrl "0,1,2,3,4,7" \
+				-pcrf "$PCR_FILE" \
+				-la "$LABEL" \
+				-ix "$TPM2_HOTP_COUNTER_ID" \
+				>/tmp/counter 2> >(tee >(SINK_LOG "tpm counter_create stderr") >&2)
+			echo $? > /tmp/counter_create_rc
+		)
+		rc=$(cat /tmp/counter_create_rc)
+		rm -f "$PCR_FILE" 2>/dev/null
+		if [ "$rc" -ne 0 ]; then
+			DEBUG "tpmr.sh counter_create failed with status $rc"
+			DIE "Unable to create HOTP counter; TPM appears to be in a bad state. Perform OEM Factory Reset / re-ownership and try again."
+		fi
+		hotp_created_counter_id=$(cut -d: -f1 </tmp/counter | tr -d '\n')
+		if [ "$hotp_created_counter_id" != "$TPM2_HOTP_COUNTER_ID" ]; then
+			DEBUG "Expected index: $TPM2_HOTP_COUNTER_ID. But got: $hotp_created_counter_id"
+			DIE "Failed to create HOTP counter at the correct index. Please report this bug."
+		fi
+		DEBUG "Created new HOTP counter: $hotp_created_counter_id"
+	else
+		# TPM1.2
+		seal_tpm1_hotp_counter 0
+	fi
+	# the initial increment is necessary to properly initialize TPM2 counters.
+	increment_hotp_counter 0 || DIE "Could not increment HOTP counter to complete initialization"
+	STATUS_OK "HOTP counter created successfully"
+	return 0
 }
 
 read_hotp_counter() {
-  TRACE_FUNC
-  local hotp_counter_value HOTP_COUNTER_FILE
-  HOTP_COUNTER_FILE="/tmp/hotp_counter_value"
-  if [ "$CONFIG_TPM" != "y" ]; then
-    local HOTP_COUNTER_BOOT
-    HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
-    if [ -s "$HOTP_COUNTER_BOOT" ]; then
-      IFS= read -r hotp_counter_value < "$HOTP_COUNTER_BOOT"
-    else
-      DEBUG "Counter read failed from $HOTP_COUNTER_BOOT"
-	    fail_unseal "HOTP counter file not found. If you just reinstalled an OS, you need to reseal the HOTP secret" || return 1
-    fi
-  elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
-    local TPM2_HOTP_COUNTER_ID
-    TPM2_HOTP_COUNTER_ID=11fe23d
-    tpmr.sh counter_read -ix "$TPM2_HOTP_COUNTER_ID" >"$HOTP_COUNTER_FILE" 2> >(SINK_LOG "tpmr.sh counter_read stderr") ||
-      DEBUG "Counter read failed for index $TPM2_HOTP_COUNTER_ID"
-    hotp_counter_value="$(cut -d ':' -f2 < "$HOTP_COUNTER_FILE" | tr -d ' \n')"
-    if [[ "$hotp_counter_value" =~ ^[0-9a-fA-F]+$ ]]; then
-      # else we will fail below, when checking for decimal value
-      hotp_counter_value="$((16#$hotp_counter_value))"
-    fi
-    rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
-  else
-    # TPM1.2
-    local TPM_SIZE TPM1_NVRAM_SPACE
-    TPM_SIZE=312
-    TPM1_NVRAM_SPACE=505a
-    tpmr.sh unseal "$TPM1_NVRAM_SPACE" 0,1,2,3,4,7 "$TPM_SIZE" "$HOTP_COUNTER_FILE" ||
-    		DEBUG "Unable to unseal HOTP counter"
-    IFS= read -r hotp_counter_value < "$HOTP_COUNTER_FILE"
-    rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
-  fi
-  if ! [[ "$hotp_counter_value" =~ ^[0-9]+$ ]]; then
-    DEBUG "Read invalid HOTP counter data"
-	  fail_unseal "Unable to read HOTP counter" || return 1
-  fi
-  echo -n "$hotp_counter_value"
-  return 0
+	TRACE_FUNC
+	local hotp_counter_value HOTP_COUNTER_FILE
+	HOTP_COUNTER_FILE="/tmp/hotp_counter_value"
+	if [ "$CONFIG_TPM" != "y" ]; then
+		local HOTP_COUNTER_BOOT
+		HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
+		if [ -s "$HOTP_COUNTER_BOOT" ]; then
+			IFS= read -r hotp_counter_value < "$HOTP_COUNTER_BOOT"
+		else
+			DEBUG "Counter read failed from $HOTP_COUNTER_BOOT"
+			fail_unseal "HOTP counter file not found. If you just reinstalled an OS, you need to reseal the HOTP secret" || return 1
+		fi
+	elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
+		local TPM2_HOTP_COUNTER_ID
+		TPM2_HOTP_COUNTER_ID=11fe23d
+		tpmr.sh counter_read -ix "$TPM2_HOTP_COUNTER_ID" >"$HOTP_COUNTER_FILE" 2> >(SINK_LOG "tpmr.sh counter_read stderr") ||
+			DEBUG "Counter read failed for index $TPM2_HOTP_COUNTER_ID"
+		hotp_counter_value="$(cut -d ':' -f2 < "$HOTP_COUNTER_FILE" | tr -d ' \n')"
+		if [[ "$hotp_counter_value" =~ ^[0-9a-fA-F]+$ ]]; then
+			# else we will fail below, when checking for decimal value
+			hotp_counter_value="$((16#$hotp_counter_value))"
+		fi
+		rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
+	else
+		# TPM1.2
+		local TPM_SIZE TPM1_NVRAM_SPACE
+		TPM_SIZE=312
+		TPM1_NVRAM_SPACE=505a
+		tpmr.sh unseal "$TPM1_NVRAM_SPACE" 0,1,2,3,4,7 "$TPM_SIZE" "$HOTP_COUNTER_FILE" ||
+			DEBUG "Unable to unseal HOTP counter"
+		IFS= read -r hotp_counter_value < "$HOTP_COUNTER_FILE"
+		rm -f "$HOTP_COUNTER_FILE" 2>/dev/null
+	fi
+	if ! [[ "$hotp_counter_value" =~ ^[0-9]+$ ]]; then
+		DEBUG "Read invalid HOTP counter data"
+		fail_unseal "Unable to read HOTP counter" || return 1
+	fi
+	echo -n "$hotp_counter_value"
+	return 0
 }
 
 increment_hotp_counter() {
-  TRACE_FUNC
-  local hotp_counter_value
-  if [ -z "${1+x}" ]; then
-    DIE "No HOTP counter value passed"
-  fi
-  hotp_counter_value="$((10#$1 + 1))"
-  if [ "$CONFIG_TPM" != "y" ]; then
-    HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
-    mount -o remount,rw /boot
-    echo "$hotp_counter_value" > "$HOTP_COUNTER_BOOT" ||
-      DIE "Unable to create hotp counter file"
-    mount -o remount,ro /boot
-  elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
+	TRACE_FUNC
+	local hotp_counter_value
+	if [ -z "${1+x}" ]; then
+		DIE "No HOTP counter value passed"
+	fi
+	hotp_counter_value="$((10#$1 + 1))"
+	if [ "$CONFIG_TPM" != "y" ]; then
+		HOTP_COUNTER_BOOT="/boot/kexec_hotp_counter"
+		mount -o remount,rw /boot
+		echo "$hotp_counter_value" > "$HOTP_COUNTER_BOOT" ||
+			DIE "Unable to create hotp counter file"
+		mount -o remount,ro /boot
+	elif [ "$CONFIG_TPM2_TOOLS" = "y" ]; then
 		# TPM2: counter_increment tries bare nvincrement (index auth) first,
 		# then retries with owner auth using -pwdc value if provided.
 		# One call suffices; the function handles both internally.
 		local TPM2_HOTP_COUNTER_ID PCR_FILE
-    TPM2_HOTP_COUNTER_ID=11fe23d
-	  PCR_FILE="/tmp/secret/pcrf.bin"
-    read_totp_pcr "$PCR_FILE"
-    DEBUG "increment_tpm_counter: TPM2 incrementing HOTP counter $TPM2_HOTP_COUNTER_ID"
+		TPM2_HOTP_COUNTER_ID=11fe23d
+		PCR_FILE="/tmp/secret/pcrf.bin"
+		read_totp_pcr "$PCR_FILE"
+		DEBUG "increment_tpm_counter: TPM2 incrementing HOTP counter $TPM2_HOTP_COUNTER_ID"
 		if ! (
 			set -o pipefail
 			DO_WITH_DEBUG --mask-position 5 \
 				tpmr.sh counter_increment \
 				  -ix "$TPM2_HOTP_COUNTER_ID" \
 				  -pwdc "" \
-          -pcrl "0,1,2,3,4,7" \
-          -pcrf "$PCR_FILE" \
+				  -pcrl "0,1,2,3,4,7" \
+				  -pcrf "$PCR_FILE" \
 				2>/dev/null |
 				tee /tmp/counter-"$TPM2_HOTP_COUNTER_ID" >/dev/null
 		); then
-      DIE "HOTP counter increment failed. Reset the TPM using the GUI menu (Options -> TPM/TOTP/HOTP Options -> Reset the TPM) to clear the counter and allow a fresh one to be created."
+			DIE "HOTP counter increment failed. Reset the TPM using the GUI menu (Options -> TPM/TOTP/HOTP Options -> Reset the TPM) to clear the counter and allow a fresh one to be created."
 		fi
-    rm -f "$PCR_FILE" 2>/dev/null
-  else
-    # TPM1.2
-    seal_tpm1_hotp_counter "$hotp_counter_value"
-  fi
-  return 0
+		rm -f "$PCR_FILE" 2>/dev/null
+	else
+		# TPM1.2
+		seal_tpm1_hotp_counter "$hotp_counter_value"
+	fi
+	return 0
 }
 
 # Read the TPM counter value from the TPM.
