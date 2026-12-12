@@ -2137,7 +2137,7 @@ preflight_rollback_counter_before_reseal() {
 }
 
 # Read PCR 0-3, calcfuturepcr 4, and read pcr 7
-read_totp_pcr(){
+read_totp_pcr() {
 	local PCR_FILE
 	PCR_FILE=${1:-"/tmp/secret/pcrf.bin"}
 	DEBUG "Sealing to TPM with actual state of PCR0-3"
@@ -2313,10 +2313,10 @@ increment_hotp_counter() {
 			set -o pipefail
 			DO_WITH_DEBUG --mask-position 5 \
 				tpmr.sh counter_increment \
-				  -ix "$TPM2_HOTP_COUNTER_ID" \
-				  -pwdc "" \
-				  -pcrl "0,1,2,3,4,7" \
-				  -pcrf "$PCR_FILE" \
+					-ix "$TPM2_HOTP_COUNTER_ID" \
+					-pwdc "" \
+					-pcrl "0,1,2,3,4,7" \
+					-pcrf "$PCR_FILE" \
 				2>/dev/null |
 				tee /tmp/counter-"$TPM2_HOTP_COUNTER_ID" >/dev/null
 		); then

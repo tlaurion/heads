@@ -153,13 +153,13 @@ gate_reseal_with_integrity_report() {
 	DEBUG "gate_reseal_with_integrity_report: report_integrity_measurements rc=$report_rc"
 	DEBUG "gate_reseal_with_integrity_report: INTEGRITY_REPORT_HASH_STATE=$INTEGRITY_REPORT_HASH_STATE"
 	if [ "$INTEGRITY_REPORT_HASH_STATE" = "OK" ]; then
-    DEBUG "gate_reseal_with_integrity_report: integrity is OK, skipping investigation and detached signature verification"
-    STATUS_OK "Integrity checks passed for reseal prerequisites"
+		DEBUG "gate_reseal_with_integrity_report: integrity is OK, skipping investigation and detached signature verification"
+		STATUS_OK "Integrity checks passed for reseal prerequisites"
 	elif [ "$INTEGRITY_REPORT_HASH_STATE" = "UNTRUSTED (DETACHED SIGNATURE MISSING)" ] \
-	  && [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ] \
-	  && ! mount_boot; then
-      DEBUG "gate_reseal_with_integrity_report: boot device is missing. ignored per enabled CONFIG_IGNORE_MISSING_BOOT_DEV"
-      STATUS "Integrity checks passed for reseal prerequisites. Boot device is missing."
+		&& [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ] \
+		&& ! mount_boot; then
+		DEBUG "gate_reseal_with_integrity_report: boot device is missing. ignored per enabled CONFIG_IGNORE_MISSING_BOOT_DEV"
+		STATUS "Integrity checks passed for reseal prerequisites. Boot device is missing."
 	else
 		DEBUG "returned from integrity report, now running investigation"
 		STATUS "Investigating integrity discrepancies before resealing"
@@ -257,9 +257,9 @@ prompt_missing_gpg_key_action() {
 	local retry_label retry_msg
 	# we don't want to prompt the user for a missing gpg key if there is no /boot device
 	# and the config tells us to ignore these errors.
-  if [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ] && ! mount_boot; then
-    return 1
-  fi
+	if [ "$CONFIG_IGNORE_MISSING_BOOT_DEV" = "y" ] && ! mount_boot; then
+		return 1
+	fi
 	if [ "$CONFIG_HAVE_GPG_KEY_BACKUP" = "y" ]; then
 		retry_label=" Retry (insert $DONGLE_BRAND or backup USB drive)"
 		retry_msg="Cannot sign /boot because no private GPG signing key is available ($DONGLE_BRAND not inserted, wiped, or key not set up).\n\nInsert your $DONGLE_BRAND or backup USB drive and retry.\n\nHow would you like to proceed?"
