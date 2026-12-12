@@ -60,7 +60,7 @@ mount_boot() {
 			--menu "$boot_msg" 0 80 4 \
 			'u' ' Boot from USB' \
 			'b' ' Select a new boot device' \
-			'i' ' Set Ignore Missing Boot Device Mode' \
+			'i' ' Set ignore missing boot device mode' \
 			'm' ' Continue to the main menu' \
 			'x' ' Exit to recovery shell' \
 			2>/tmp/whiptail || recovery "GUI menu failed"
@@ -991,7 +991,7 @@ reset_tpm() {
 select_os_boot_option() {
 	TRACE_FUNC
 	if ! mount_boot; then
-		whiptail_warning --title 'WARNING: Ignore Missing Boot Dev Enabled' --msgbox "Ignore Missing Boot Dev is Enabled.\nNo boot device found.\n\nPress OK to return to the Main Menu" 0 80
+		whiptail_warning --title 'Ignore missing boot dev enabled' --msgbox "Ignore Missing Boot Dev is Enabled.\nNo boot device found.\n\nPress OK to return to the Main Menu" 0 80
 		return
 	fi
 	if verify_global_hashes; then
@@ -1029,7 +1029,7 @@ force_unsafe_boot() {
 	if (whiptail_warning --title 'Unsafe Forced Boot Selected!' \
 		--yesno "WARNING: You have chosen to skip all tamper checks and boot anyway.\n\nThis is an unsafe option!\n\nDo you want to proceed?" 0 80); then
 		if ! mount_boot; then
-			whiptail_warning --title 'WARNING: Ignore Missing Boot Dev Enabled' --msgbox "Ignore Missing Boot Dev is Enabled.\nNo boot device found.\n\nPress OK to return to the Main Menu" 0 80
+			whiptail_warning --title 'Ignore missing boot dev enabled' --msgbox "Ignore Missing Boot Dev is Enabled.\nNo boot device found.\n\nPress OK to return to the Main Menu" 0 80
 			return
 		fi
 		kexec-select-boot.sh -m -b /boot -c "grub.cfg" -g -f
