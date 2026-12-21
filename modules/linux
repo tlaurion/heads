@@ -194,7 +194,8 @@ $(build)/$(linux_dir)/$1: $(build)/$(linux_dir)/$(linux_output)
 # Strip the module into temp staging; stage_module_file copies it into
 # initrd_modules_dir for modules.cpio packing.
 $(linux_module_staging_dir)/lib/modules/$(notdir $1): $(build)/$(linux_dir)/$1
-	@mkdir -p "$(dir $$@)"
+	# Use $$(@D) (recipe-time): $(dir $$@) is evaluated at make $(eval $(call ...)) time and resolves to ./
+	@mkdir -p "$$(@D)"
 	$(call do,INSTALL-MODULE,$1, \
 		$(CROSS)strip \
 			--preserve-dates \
