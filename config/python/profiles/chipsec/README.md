@@ -5,10 +5,12 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
 
 ## Implemented packaging
 
-- `modules/chipsec` clones the pinned CHIPSEC source (upstream `chipsec2` tip
-  `4fdaf5fe309f11868d2d83f2730c4cd20eedc40b`, 2.1.0), which includes PRs
-  #2945/#2955/#2956 upstream, then stages the **full upstream `chipsec/`
-  package plus `chipsec_main.py` and `chipsec_util.py`** into
+- `modules/chipsec` clones the pinned CHIPSEC source
+  (https://github.com/tlaurion/chipsec commit
+  `497464502b374ae3ce3fb515281f31e99da3908d`, branch `pltrst-gpio-lock-green`,
+  proposed upstream as https://github.com/chipsec/chipsec/pull/3005; based on
+  chipsec2 2.1.0), then stages the **full upstream `chipsec/` package plus
+  `chipsec_main.py` and `chipsec_util.py`** into
   `/lib/python$(cpython_mm)/site-packages` via `chipsec_tools`/tools.cpio.
 - The native layout is preserved deliberately: `chipsec_main.py` looks for
   `chipsec/` as its sibling and reads `chipsec/VERSION` (2.1.0) and
@@ -23,9 +25,11 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
 
 ## Linked PRs
 
-- PRs #2945, #2955 and #2956 are merged upstream in chipsec 2.1.0 (pinned
-  `chipsec2` tip `4fdaf5fe309f11868d2d83f2730c4cd20eedc40b`); no patches are
-  carried.
+- Pinned source is https://github.com/tlaurion/chipsec commit
+  `497464502b374ae3ce3fb515281f31e99da3908d` (branch `pltrst-gpio-lock-green`,
+  proposed upstream as https://github.com/chipsec/chipsec/pull/3005), based on
+  chipsec2 2.1.0 which includes merged PRs #2945, #2955 and #2956; no patches
+  are carried.
 - [chipsec/chipsec#2945](https://github.com/chipsec/chipsec/pull/2945) —
   "Add common.pltrst_gpio_lock module" (merged upstream in 2.1.0). It adds the
   `common.pltrst_gpio_lock` check the smoke asserts.
