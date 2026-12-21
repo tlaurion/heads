@@ -5,14 +5,17 @@
 # modules/chipsec. _elementtree, mmap and resource are loaded by the traced
 # XML/helper paths. _bisect, _blake2 and _heapq are the C accelerators reached
 # by bisect/hashlib/heapq during the same trace.
+# _ctypes/fcntl: linuxhelper/driver-stack import closure (CONFIG_CHIPSEC_KM=y).
 array
 binascii
 _bisect
 _blake2
 _csv
+_ctypes
 _datetime
 _decimal
 _elementtree
+fcntl
 _hashlib
 _heapq
 _json

@@ -1,27 +1,40 @@
 # chipsec: Intel CHIPSEC platform security assessment framework (userspace).
 #
-# Source is a git clone pinned to tlaurion/chipsec PR #3005
-# (chipsec/chipsec#3005), branch pltrst-gpio-lock-green, based on chipsec2
-# 2.1.0. Adds Skylake+ PLTRST# GPIO lock mappings (PoC a29f5bd).
+# Source is a git clone pinned to fork
+# https://github.com/tlaurion/chipsec, upstream PR
+# https://github.com/chipsec/chipsec/pull/3005, branch
+# pltrst-gpio-lock-green, based on chipsec2 2.1.0. Adds Skylake+ PLTRST#
+# GPIO lock mappings (PoC a29f5bd).
 #
-# Pinned source: tlaurion/chipsec, branch pltrst-gpio-lock-green (PR #3005).
+# Pinned source: fork https://github.com/tlaurion/chipsec, branch
+# pltrst-gpio-lock-green (upstream PR
+# https://github.com/chipsec/chipsec/pull/3005).
 # Full pin commit: 497464502b374ae3ce3fb515281f31e99da3908d
 #   https://github.com/tlaurion/chipsec/commit/497464502b374ae3ce3fb515281f31e99da3908d
 # Dated source notes:
 # - Pin added 2026-11-25 (commit 674cdd30).
 # - PLTRST lock ordering 2026-11-26 (commits 6d3cfc11 / 78b90fd8).
-# - Updated to chipsec2 tip 4fdaf5f (2.1.0), which includes PRs
-#   #2945/#2955/#2956 upstream; no patches carried.
-# - Repointed to tlaurion/chipsec PR #3005 (Skylake+ PLTRST# GPIO lock
-#   mappings, PoC a29f5bd) pending upstream merge.
-# Reason for pin: reproducible builds; carries PR #3005 Skylake+ PLTRST#
-# GPIO lock mappings on top of chipsec2 2.1.0.
+# - Updated to chipsec2 tip 4fdaf5f (2.1.0), which includes upstream PRs
+#   https://github.com/chipsec/chipsec/pull/2945,
+#   https://github.com/chipsec/chipsec/pull/2955,
+#   https://github.com/chipsec/chipsec/pull/2956; no patches carried.
+# - Repointed to fork https://github.com/tlaurion/chipsec, upstream PR
+#   https://github.com/chipsec/chipsec/pull/3005 (Skylake+ PLTRST# GPIO
+#   lock mappings, PoC a29f5bd) pending upstream merge.
+# Reason for pin: reproducible builds; carries upstream PR
+# https://github.com/chipsec/chipsec/pull/3005 Skylake+ PLTRST# GPIO lock
+# mappings on top of chipsec2 2.1.0.
 #
 # Linked PRs / tickets:
-# - chipsec/chipsec#3005 -- Skylake+ PLTRST# GPIO lock mappings (tlaurion fork PR, this pin).
-# - chipsec/chipsec#2945 -- Add common.pltrst_gpio_lock module (merged upstream in 2.1.0).
-# - chipsec/chipsec#2955 -- preserve result codes (merged upstream in 2.1.0).
-# - chipsec/chipsec#2956 -- report module errors (merged upstream in 2.1.0).
+# - https://github.com/chipsec/chipsec/pull/3005 -- Skylake+ PLTRST#
+#   GPIO lock mappings (upstream PR; source fork
+#   https://github.com/tlaurion/chipsec, this pin).
+# - https://github.com/chipsec/chipsec/pull/2945 -- Add
+#   common.pltrst_gpio_lock module (merged upstream in 2.1.0).
+# - https://github.com/chipsec/chipsec/pull/2955 -- preserve result codes
+#   (merged upstream in 2.1.0).
+# - https://github.com/chipsec/chipsec/pull/2956 -- report module errors
+#   (merged upstream in 2.1.0).
 # - coreboot PLTRST pad-lock tickets: CB95514, CB95515 (coreboot-dasharo_nv4x),
 #   CB93324 (coreboot-26.09); see patches/coreboot-*/ for those patch series.
 # - Heads upstream context: doc/TPM_GPIO_Reset_Vulnerability.md and
@@ -49,8 +62,9 @@
 #   hardware-backed checks remain hardware-specific and unverified.
 CONFIG_CHIPSEC ?= n
 
-# CONFIG_CPYTHON/CONFIG_OPENSSL are enabled by modules/chipsec.requires before
-# module load; _depends below owns build ordering.
+# CONFIG_CPYTHON/CONFIG_OPENSSL are enabled by module header
+# config-requirements (REQUIRES_PASS) before module body load; _depends
+# below owns build ordering.
 modules-$(CONFIG_CHIPSEC) += chipsec
 
 # CPython profile contract (consumed by modules/cpython).
@@ -61,7 +75,7 @@ chipsec_dir := chipsec-git
 chipsec_repo := https://github.com/tlaurion/chipsec.git
 chipsec_commit_hash := 497464502b374ae3ce3fb515281f31e99da3908d
 
-chipsec_depends := cpython $(musl_dep)
+chipsec_depends := cpython libffi $(musl_dep)
 
 # modules/cpython is included after modules/chipsec (alphabetical glob), so
 # derive cpython_mm recursively and expand it only at recipe/tools use time.
@@ -112,6 +126,5 @@ chipsec_cpython_smoke_imports := \
 	hashlib _hashlib argparse configparser heapq locale platform uuid \
 	xml.etree.ElementTree
 
-# _hashlib is hashlib's OpenSSL backend; its libcrypto dependency is owned
-# here (see modules/chipsec.requires).
-chipsec_cpython_depends := openssl
+# _hashlib needs libcrypto and _ctypes needs libffi at runtime.
+chipsec_cpython_depends := libffi openssl
