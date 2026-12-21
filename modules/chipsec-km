@@ -25,7 +25,7 @@
 # Source/pin: no independent pin here. This module reuses the chipsec source
 # dir and canary (chipsec_dir / $(build)/$(chipsec_dir)/.canary) and builds
 # drivers/linux/chipsec.ko from that tree, so it depends on the same
-# chipsec/chipsec PR2945 pin recorded in modules/chipsec. It is gated by
+# chipsec/chipsec chipsec2 pin recorded in modules/chipsec. It is gated by
 # CONFIG_CHIPSEC_KM (with CONFIG_CHIPSEC/CONFIG_MODULES/CONFIG_LINUX).
 CONFIG_CHIPSEC_KM ?= n
 

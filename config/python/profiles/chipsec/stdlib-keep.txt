@@ -1,5 +1,5 @@
 # Chipsec smoke/runtime stdlib additions over base.
-# Closed allowlist derived from tracing the pinned 2.0.10 entrypoints on the
+# Closed allowlist derived from tracing the pinned 2.1.0 entrypoints on the
 # target Python: chipsec_main.py --help and chipsec_main.py -lm -nb.
 # Every entry below was proven necessary by that trace (or is an existing
 # declared-smoke capability retained from the previous allowlist).

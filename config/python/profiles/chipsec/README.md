@@ -6,13 +6,12 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
 ## Implemented packaging
 
 - `modules/chipsec` clones the pinned CHIPSEC source (upstream `chipsec2` tip
-  `7c03045db0328bfe7e6bed8911c974a97888ead3`) and applies PRs #2945/#2955/#2956
-  as patches from `patches/chipsec-unreleased/` on top of that base (so
-  `common.pltrst_gpio_lock` comes from patch 0001), then stages the **full
-  upstream `chipsec/` package plus `chipsec_main.py` and `chipsec_util.py`**
-  into `/lib/python$(cpython_mm)/site-packages` via `chipsec_tools`/tools.cpio.
+  `4fdaf5fe309f11868d2d83f2730c4cd20eedc40b`, 2.1.0), which includes PRs
+  #2945/#2955/#2956 upstream, then stages the **full upstream `chipsec/`
+  package plus `chipsec_main.py` and `chipsec_util.py`** into
+  `/lib/python$(cpython_mm)/site-packages` via `chipsec_tools`/tools.cpio.
 - The native layout is preserved deliberately: `chipsec_main.py` looks for
-  `chipsec/` as its sibling and reads `chipsec/VERSION` (2.0.10) and
+  `chipsec/` as its sibling and reads `chipsec/VERSION` (2.1.0) and
   `chipsec/options/cmd_options.ini` relative to its own directory. Flattening
   the package would break those paths.
 - `drivers/`, `*.ko`, `setup.py`, the manual, `tests/`, the host `chipsec_tools/`
@@ -24,13 +23,16 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
 
 ## Linked PRs
 
-- PRs #2945, #2955 and #2956 are applied as patches from
-  `patches/chipsec-unreleased/` on top of the pinned `chipsec2` tip
-  `7c03045db0328bfe7e6bed8911c974a97888ead3`. They are no longer the pin source.
+- PRs #2945, #2955 and #2956 are merged upstream in chipsec 2.1.0 (pinned
+  `chipsec2` tip `4fdaf5fe309f11868d2d83f2730c4cd20eedc40b`); no patches are
+  carried.
 - [chipsec/chipsec#2945](https://github.com/chipsec/chipsec/pull/2945) —
-  "Add common.pltrst_gpio_lock module": applied as patch 0001 from
-  `patches/chipsec-unreleased/`. It adds the `common.pltrst_gpio_lock` check the
-  smoke asserts.
+  "Add common.pltrst_gpio_lock module" (merged upstream in 2.1.0). It adds the
+  `common.pltrst_gpio_lock` check the smoke asserts.
+- [chipsec/chipsec#2955](https://github.com/chipsec/chipsec/pull/2955) —
+  preserve result codes (merged upstream in 2.1.0).
+- [chipsec/chipsec#2956](https://github.com/chipsec/chipsec/pull/2956) —
+  report module errors (merged upstream in 2.1.0).
 - coreboot PLTRST pad-lock tickets: CB95514 and CB95515 (coreboot-dasharo_nv4x)
   and CB93324 (coreboot-26.09). See `patches/coreboot-dasharo_nv4x/` and
   `patches/coreboot-26.09/` for those patch series.
@@ -76,7 +78,7 @@ The keep-lists are closed allowlists derived from tracing
 
 Two QEMU command-flow plans exercise the staged wrapper in a booted QA ROM:
 `config/qemu/qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec.smoke` runs
-`/bin/chipsec --help` (reports version 2.0.10) and `/bin/chipsec -lm -nb`
+`/bin/chipsec --help` (reports version 2.1.0) and `/bin/chipsec -lm -nb`
 (lists `common.pltrst_gpio_lock`); the combined `...-wyng-chipsec.smoke` adds
 the Wyng and zstd/Cryptodome checks. No insmod, hardware, or driver commands.
 

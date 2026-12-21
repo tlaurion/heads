@@ -1,28 +1,25 @@
 # chipsec: Intel CHIPSEC platform security assessment framework (userspace).
 #
 # Source is a git clone pinned to the upstream CHIPSEC chipsec2 tip (not a
-# release tag, not Heads). Unreleased PRs #2945/#2955/#2956 are carried as
-# patches in patches/chipsec-unreleased/ on top of that base; revisit them
-# when they land upstream.
+# release tag, not Heads). Base is chipsec2 tip 4fdaf5f (2.1.0), which now
+# includes PRs #2945/#2955/#2956; no patches carried.
 #
 # Pinned upstream source: chipsec/chipsec, branch chipsec2 (default/upstream)
-# (base = chipsec2 tip 7c03045), with PRs #2945/#2955/#2956 applied via patches/chipsec-unreleased/ (see Patches section).
-#   https://github.com/chipsec/chipsec/pull/2945
-# Full pin commit: 7c03045db0328bfe7e6bed8911c974a97888ead3
-#   https://github.com/chipsec/chipsec/commit/7c03045db0328bfe7e6bed8911c974a97888ead3
+# (base = chipsec2 tip 4fdaf5f, 2.1.0).
+# Full pin commit: 4fdaf5fe309f11868d2d83f2730c4cd20eedc40b
+#   https://github.com/chipsec/chipsec/commit/4fdaf5fe309f11868d2d83f2730c4cd20eedc40b
 # Dated source notes:
 # - Pin added 2026-11-25 (commit 674cdd30).
 # - PLTRST lock ordering 2026-11-26 (commits 6d3cfc11 / 78b90fd8).
-# - Rebased pin to chipsec2 tip 7c03045 on 2026-11-29; PRs #2945/#2955/#2956 now carried as patches (patches/chipsec-unreleased/).
-# Reason for pin: the PLTRST GPIO-lock check common.pltrst_gpio_lock is supplied
-# by patch 0001 on top of the upstream chipsec2 base, not by the base itself.
-#
-# Patches:
-# - PRs #2945/#2955/#2956 are applied from patches/chipsec-unreleased/ on top of
-#   this pinned chipsec2 base (chipsec_patch_version := unreleased).
+# - Updated pin to chipsec2 tip 4fdaf5f (2.1.0), which includes PRs
+#   #2945/#2955/#2956 upstream; no patches carried.
+# Reason for pin: reproducible builds against a known chipsec2 tip (2.1.0)
+# that includes common.pltrst_gpio_lock (PR #2945) upstream.
 #
 # Linked PRs / tickets:
-# - chipsec/chipsec#2945 -- Add common.pltrst_gpio_lock module, applied as patch 0001 (PLTRST GPIO lock).
+# - chipsec/chipsec#2945 -- Add common.pltrst_gpio_lock module (merged upstream in 2.1.0).
+# - chipsec/chipsec#2955 -- preserve result codes (merged upstream in 2.1.0).
+# - chipsec/chipsec#2956 -- report module errors (merged upstream in 2.1.0).
 # - coreboot PLTRST pad-lock tickets: CB95514, CB95515 (coreboot-dasharo_nv4x),
 #   CB93324 (coreboot-26.09); see patches/coreboot-*/ for those patch series.
 # - Heads upstream context: doc/TPM_GPIO_Reset_Vulnerability.md and
@@ -61,8 +58,7 @@ chipsec_cpython_profiles += chipsec
 chipsec_version := git
 chipsec_dir := chipsec-git
 chipsec_repo := https://github.com/chipsec/chipsec.git
-chipsec_commit_hash := 7c03045db0328bfe7e6bed8911c974a97888ead3
-chipsec_patch_version := unreleased
+chipsec_commit_hash := 4fdaf5fe309f11868d2d83f2730c4cd20eedc40b
 
 chipsec_depends := cpython $(musl_dep)
 
