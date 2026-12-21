@@ -25,8 +25,7 @@
 # - coreboot PLTRST pad-lock tickets: CB95514, CB95515 (coreboot-dasharo_nv4x),
 #   CB93324 (coreboot-26.09); see patches/coreboot-*/ for those patch series.
 # - Heads upstream context: doc/TPM_GPIO_Reset_Vulnerability.md and
-#   doc/TPM_GPIO_Reset_Approaches.md (kukrimate/tpm-gpio-fail,
-#   tlaurion/tpm-gpio-fail).
+#   doc/TPM_GPIO_Reset_Approaches.md (historical PoC references).
 #
 # CPython profile contract:
 # - The keep-lists in config/python/profiles/chipsec are closed allowlists

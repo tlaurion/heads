@@ -477,6 +477,21 @@ module_requirement_files := $(sort $(wildcard modules/*.requires))
 include $(module_requirement_files)
 module_requirement_modules := $(patsubst modules/%.requires,%,$(module_requirement_files))
 
+# x86 TPM boards: select chipsec instead of the removed tpm-gpio-reset PoC.
+# Keep this gate in sync with the former TPM_ANY definition (x86 + CONFIG_TPM,
+# or TPM2_TOOLS). chipsec-km remains opt-in per board (CONFIG_CHIPSEC_KM) until
+# its kernel out-of-tree build contract is proven for automatic selection.
+TPM_ANY :=
+ifeq "$(CONFIG_TARGET_ARCH)" "x86"
+TPM_ANY := $(CONFIG_TPM)
+ifeq "$(CONFIG_TPM2_TOOLS)" "y"
+TPM_ANY := y
+endif
+endif
+ifeq "$(TPM_ANY)" "y"
+override CONFIG_CHIPSEC := y
+endif
+
 # Resolve the transitive CONFIG_* closure. A .requires file declares:
 #   <feature>_requires_config := CONFIG_FEATURE
 #   <feature>_requires_deps   := CONFIG_DEP1 CONFIG_DEP2
@@ -938,9 +953,6 @@ bin_modules-$(CONFIG_NKSTORECLI) += nkstorecli
 bin_modules-$(CONFIG_UTIL_LINUX) += util-linux
 bin_modules-$(CONFIG_OPENSSL) += openssl
 bin_modules-$(CONFIG_TPM2_TOOLS) += tpm2-tools
-# TPM_ANY is defined by modules/tpm-gpio-reset (included via modules/* above);
-# see there for the any-TPM gate.
-bin_modules-$(TPM_ANY) += tpm-gpio-reset
 bin_modules-$(CONFIG_BASH) += bash
 bin_modules-$(CONFIG_POWERPC_UTILS) += powerpc-utils
 bin_modules-$(CONFIG_IO386) += io386

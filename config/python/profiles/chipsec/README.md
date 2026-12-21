@@ -41,9 +41,9 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
   and CB93324 (coreboot-26.09). See `patches/coreboot-dasharo_nv4x/` and
   `patches/coreboot-26.09/` for those patch series.
 - Heads upstream context: [`doc/TPM_GPIO_Reset_Vulnerability.md`](../../../../doc/TPM_GPIO_Reset_Vulnerability.md)
-  and [`doc/TPM_GPIO_Reset_Approaches.md`](../../../../doc/TPM_GPIO_Reset_Approaches.md),
-  which reference [kukrimate/tpm-gpio-fail](https://github.com/kukrimate/tpm-gpio-fail)
-  and [tlaurion/tpm-gpio-fail](https://github.com/tlaurion/tpm-gpio-fail).
+  and [`doc/TPM_GPIO_Reset_Approaches.md`](../../../../doc/TPM_GPIO_Reset_Approaches.md)
+  (historical PoC references: [kukrimate/tpm-gpio-fail](https://github.com/kukrimate/tpm-gpio-fail),
+  [tlaurion/tpm-gpio-fail](https://github.com/tlaurion/tpm-gpio-fail)).
 
 ## Wrapper
 
