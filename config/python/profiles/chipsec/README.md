@@ -61,13 +61,6 @@ is an explicit relative symlink to it, following the wyng-backup symlink pattern
 (the bin staging flattens by basename and cannot create links itself). The
 `make BOARD=... chipsec` target remains a clone/configure/no-op build.
 
-## Real CLI smoke
-
-`chipsec_cpython_smoke_pythonpath` points at the chipsec source tree and the
-smoke imports are `chipsec chipsec_main chipsec_util` plus the traced capability
-set (`hashlib _hashlib argparse configparser heapq locale platform uuid
-xml.etree.ElementTree`). `make BOARD=... cpython_test` therefore imports the
-real package through the target interpreter, not a stub.
 
 The keep-lists are closed allowlists derived from tracing
 `chipsec_main.py --help` and `chipsec_main.py -lm -nb` on the target Python:
@@ -100,6 +93,6 @@ the Wyng and zstd/Cryptodome checks. No insmod, hardware, or driver commands.
 
 ```sh
 HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec chipsec
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec all cpython_test qemu_smoke
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-wyng-chipsec all cpython_test qemu_smoke
+HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec all
+HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-wyng-chipsec all
 ```

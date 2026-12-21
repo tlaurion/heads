@@ -70,11 +70,6 @@ runtime parent target is FORCE-driven: a child package such as
 considered, so mere existence cannot prove the runtime tree was staged. Other
 tools targets are staged only when their sentinel inputs change.
 
-`cpython_test` depends on the CPython `.build` and on every enabled module that
-declares `*_cpython_smoke_pythonpath`, so Cryptodome/python-zstd are built before
-the import gate runs. Use it after changing a profile, dependency, or CPython
-version. A plain incremental board build does not replace this explicit smoke
-gate.
 
 The final packaging rule:
 ```makefile

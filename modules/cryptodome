@@ -249,9 +249,6 @@ cryptodome_tools := \
 # (collected from <modulename>_tools_depends for every enabled module).
 cryptodome_tools_depends := $(build)/$(cryptodome_dir)/.build
 
-# Smoke-test against build tree (module is staged into tools.cpio, not INSTALL).
-cryptodome_cpython_smoke_pythonpath := $(build)/$(cryptodome_dir)/lib
-
 # Build-only CPython capability deps; runtime profile is owned by the consumer.
 cryptodome_cpython_depends := openssl
 

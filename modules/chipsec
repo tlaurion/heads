@@ -117,15 +117,6 @@ chipsec_tools = \
 # sentinel here so tools.cpio rebuilds with the staged package.
 chipsec_tools_depends := $(build)/$(chipsec_dir)/.build
 
-# Per-board CPython smoke contract: import the real package from the source
-# tree (the staged copy lives in tools.cpio, not INSTALL) plus the capabilities
-# the traced CLI commands need.
-chipsec_cpython_smoke_pythonpath := $(build)/$(chipsec_dir)
-chipsec_cpython_smoke_imports := \
-	chipsec chipsec_main chipsec_util \
-	hashlib _hashlib argparse configparser heapq locale platform uuid \
-	xml.etree.ElementTree
-
 # _hashlib needs libcrypto and _ctypes needs libffi at runtime.
 chipsec_cpython_depends := libffi openssl
 

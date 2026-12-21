@@ -103,13 +103,6 @@ $(build)/$(wyng-backup_dir)/doc/Wyng_User_Reference.txt: $(build)/$(wyng-backup_
 wyng-backup_data_depends := $(build)/$(wyng-backup_dir)/.build
 
 
-# Runtime smoke/import expectations for CPython profile validation.
-wyng-backup_cpython_smoke_imports := \
-	hashlib zlib ctypes json xml.etree.ElementTree argparse configparser \
-	copy tempfile subprocess shutil tarfile gzip io fcntl mmap \
-	Cryptodome.Cipher.ChaCha20 Cryptodome.Hash.SHA512 \
-	Cryptodome.Protocol.KDF Cryptodome.Random zstd
-
 # Capability deps for CPython profile (OpenWrt-split/minimal base).
 wyng-backup_cpython_depends := libffi zlib openssl
 

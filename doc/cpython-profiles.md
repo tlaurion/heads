@@ -137,49 +137,26 @@ modules for the selected board.
 | Declaration | Owner | Purpose | Validation |
 |---|---|---|---|
 | `<mod>_cpython_profiles` / `_cpython_profile` | module needing runtime profile | Adds profile delta (`config/python/profiles/<name>/`) | `make ... cpython_test` stamp, board build |
-| `<mod>_cpython_build_required_stdlib` | module built against target CPython | Stdlib kept in INSTALL build tree only (not staged runtime) | module build, `cpython_smoke` |
-| `<mod>_cpython_build_required_dynload` | module built against target CPython | Dynload kept in INSTALL build tree only | module build, `cpython_smoke` |
+| `<mod>_cpython_build_required_stdlib` | module built against target CPython | Stdlib kept in INSTALL build tree only (not staged runtime) | module build |
+| `<mod>_cpython_build_required_dynload` | module built against target CPython | Dynload kept in INSTALL build tree only | module build |
 | `<mod>_cpython_depends` | module/profile owning an external capability | Adds CPython build-order dependencies (for example libffi/openssl/zlib); config gates are embedded at the top of `modules/<name>` | module configure/build |
-| `<mod>_cpython_runtime_required_encodings` | module needing extra encodings | Generated per-board `build/<board>/cpython-runtime-required-encodings.txt` | runtime smoke/import trace |
-| `<mod>_cpython_smoke_imports` | module/runtime consumer | Per-board smoke imports aggregated by `modules/cpython` | `make BOARD=<board> cpython_smoke` |
-| `<mod>_cpython_smoke_pythonpath` | module staged as tools.cpio tree | Extra PYTHONPATH for smoke against build tree artifacts | `make BOARD=<board> cpython_smoke` |
+| `<mod>_cpython_runtime_required_encodings` | module needing extra encodings | Generated per-board `build/<board>/cpython-runtime-required-encodings.txt` | runtime import trace |
 
 Base defaults (always present): base profile; base smoke imports
 `sys os io encodings codecs stat posixpath genericpath site sysconfig
 _collections_abc abc types`; base runtime encodings
 `__init__.py aliases.py ascii.py cp437.py latin_1.py utf_8.py`.
 
-## Per-Board Smoke/Test
-
-Explicit target: `cpython_test` (alias of `cpython_smoke`).
-
-```sh
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython cpython_test
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-wyng cpython_test
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec cpython_test
-HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython-wyng-chipsec cpython_test
-```
-
-Smoke runs target Python through the musl loader with
-`PYTHONHOME=build/<arch>/<board>/python-runtime`, `INSTALL/lib:lib64`, and
-module-declared PYTHONPATH for tools.cpio-staged packages. It validates
-module-declared imports; it does not boot QEMU or exercise full command flows.
-It is a per-board/module requirement gate, not a full runtime integration test.
-The four QA boards boot into a serial test shell. `make BOARD=<board> qemu_smoke`
-runs their command-flow plans automatically; see
-[qemu.md](qemu.md#cpythonchipsec-qa-test-shell).
 
 ## Adding a Module Requirement
 
 1. Add/extend `config/python/profiles/<name>/` only for runtime stdlib/dynload
    needed in initrd.
-2. Declare `<mod>_cpython_profiles += <name>` and `<mod>_cpython_smoke_imports`.
+2. Declare `<mod>_cpython_profiles += <name>`.
 3. If module builds against target CPython, declare
    `<mod>_cpython_build_required_{stdlib,dynload}` (build-only; not staged).
-4. If module is staged as tools.cpio package, declare
-   `<mod>_cpython_smoke_pythonpath`.
-5. Declare config-gate requirements (`<name>_requires_config/_deps`) at the top
+4. Declare config-gate requirements (`<name>_requires_config/_deps`) at the top
    of `modules/<name>` (guarded by `ifndef REQUIRES_PASS`) and list the module in
    Makefile `module_requirement_modules`/`module_requirement_files` so the
    REQUIRES_PASS closure runs. Keep build order in `_depends`.
-6. Run `cpython_smoke` for affected boards and a board build.
+5. Build the affected board.

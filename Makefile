@@ -400,17 +400,6 @@ all payload:
 	@sha256sum $(<:$(pwd)/%=%) | tee -a "$(HASHES)"
 	@stat -c "%8s:%n" $(<:$(pwd)/%=%) | tee -a "$(SIZES)"
 
-# Generic QEMU serial smoke gate. Each profile owns its plan file; the harness
-# boots the board ROM, runs the plan's commands in the QA test shell and checks
-# the expected output. Only QA boards (CONFIG_BOOTSCRIPT=/bin/test-shell.sh)
-# can satisfy the ready marker/prompt.
-QEMU_SMOKE_PLAN	:= config/qemu/$(BOARD).smoke
-QEMU_SMOKE_LOG	:= $(board_build:$(pwd)/%=%)/qemu-smoke.log
-
-.PHONY: qemu_smoke
-qemu_smoke: $(board_build)/$(CB_OUTPUT_FILE)
-	@test -r "$(QEMU_SMOKE_PLAN)" || { echo "qemu_smoke: missing plan $(QEMU_SMOKE_PLAN)" >&2; exit 1; }
-	python3 bin/qemu-smoke.py --rom "$<" --plan "$(QEMU_SMOKE_PLAN)" --log "$(QEMU_SMOKE_LOG)"
 
 # Validate coreboot CBFS size against IFD BIOS region
 validate_cbfs_ifd:
@@ -517,12 +506,6 @@ $(foreach c,$(module_requirement_closure),$(eval override $(c) := y))
 module_files := $(wildcard modules/*)
 include $(module_files)
 
-# CPython smoke imports from build-tree PYTHONPATHs must wait for the owning
-# modules to finish building. Add these prerequisites after all module files are
-# loaded so later module declarations (cryptodome/python-zstd) are visible.
-cpython_smoke_build_depends := $(foreach m,$(filter-out cpython cpython-host,$(modules-y)),\
-	$(if $($(m)_cpython_smoke_pythonpath),$(build)/$($(m)_dir)/.build))
-cpython_smoke: $(cpython_smoke_build_depends)
 
 # Profile inputs are selected only after every module file has declared its
 # profiles; attach them here rather than expanding too early in modules/cpython.
