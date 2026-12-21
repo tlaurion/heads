@@ -111,24 +111,16 @@ the current worktree.  The default is a QCOW2 image named `root.qcow2`:
   run
 ```
 
-## CPython/chipsec QA test shell
+## CPython/chipsec QA boards
 
-These branch-specific QA boards boot the real Heads init and then enter a
-minimal serial shell instead of the GUI:
+These branch-specific QA boards use the normal GUI bootscript (`/bin/gui-init.sh`):
 
 - `qemu-coreboot-fbwhiptail-tpm2-cpython`
 - `qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec`
 - `qemu-coreboot-fbwhiptail-tpm2-cpython-wyng-chipsec`
 - `qemu-coreboot-fbwhiptail-tpm2-wyng`
 
-They set `CONFIG_BOOTSCRIPT=/bin/test-shell.sh` and disable the authenticated
-recovery shell on `ttyS0`; the test shell redirects its I/O directly to serial,
-leaving it available to automation. The
-script prints `HEADS_TEST_SHELL_READY` and starts Bash with the
-`heads-test> ` prompt. Production boards are unchanged; use the regular
-`qemu-coreboot-fbwhiptail-tpm2` board for normal GUI testing.
-
-Run a QA board with the existing Docker/QEMU target:
+Run one with the existing Docker/QEMU target:
 
 ```sh
 HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython run
