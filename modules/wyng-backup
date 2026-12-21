@@ -19,6 +19,21 @@
 #
 # Dependency direction: the script's extensions (cpython, cryptodome,
 # python-zstd) must be staged first, hence they are listed as dependencies.
+wyng-backup_requires_config := CONFIG_WYNG_BACKUP
+wyng-backup_requires_deps := \
+	CONFIG_CPYTHON \
+	CONFIG_CRYPTODOME \
+	CONFIG_PYTHON_ZSTD \
+	CONFIG_OPENSSH_CLIENT \
+	CONFIG_LIBFFI \
+	CONFIG_ZLIB \
+	CONFIG_OPENSSL \
+	CONFIG_SETUPTOOLS \
+	CONFIG_LVM2 \
+	CONFIG_E2FSPROGS \
+	CONFIG_UTIL_LINUX
+
+ifndef REQUIRES_PASS
 CONFIG_WYNG_BACKUP ?= n
 
 # Config requirements are declared in modules/wyng-backup.requires and enabled
@@ -97,3 +112,5 @@ wyng-backup_cpython_smoke_imports := \
 
 # Capability deps for CPython profile (OpenWrt-split/minimal base).
 wyng-backup_cpython_depends := libffi zlib openssl
+
+endif # REQUIRES_PASS

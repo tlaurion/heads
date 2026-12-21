@@ -10,6 +10,10 @@
 # Config requirements are declared in modules/openssh-client.requires. The
 # global Makefile enables OpenSSL/zlib before this module is loaded; `_depends`
 # owns build ordering.
+openssh-client_requires_config := CONFIG_OPENSSH_CLIENT
+openssh-client_requires_deps := CONFIG_OPENSSL CONFIG_ZLIB
+
+ifndef REQUIRES_PASS
 CONFIG_OPENSSH_CLIENT ?= n
 modules-$(CONFIG_OPENSSH_CLIENT) += openssh
 
@@ -53,3 +57,5 @@ openssh_output := ssh
 
 # No _libraries: OpenSSH ships none. It links libcrypto and libz, staged by
 # _depends.
+
+endif # REQUIRES_PASS

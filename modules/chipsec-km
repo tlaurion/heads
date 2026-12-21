@@ -27,6 +27,10 @@
 # drivers/linux/chipsec.ko from that tree, so it depends on the same
 # chipsec/chipsec chipsec2 pin recorded in modules/chipsec. It is gated by
 # CONFIG_CHIPSEC_KM (with CONFIG_CHIPSEC/CONFIG_MODULES/CONFIG_LINUX).
+chipsec-km_requires_config := CONFIG_CHIPSEC_KM
+chipsec-km_requires_deps := CONFIG_CHIPSEC CONFIG_CPYTHON
+
+ifndef REQUIRES_PASS
 CONFIG_CHIPSEC_KM ?= n
 
 ifeq "$(CONFIG_CHIPSEC_KM)" "y"
@@ -88,3 +92,5 @@ chipsec-km_modules := $(chipsec-km_ko_staged)|lib/modules/chipsec.ko
 chipsec-km_modules_depends := $(chipsec-km_ko_staged)
 
 endif
+
+endif # REQUIRES_PASS

@@ -73,6 +73,10 @@
 #     the installed _sysconfigdata__linux_$(MUSL_ARCH)-linux-musl.py, which
 #     distutils would otherwise use.
 # ---------------------------------------------------------------------------
+cryptodome_requires_config := CONFIG_CRYPTODOME
+cryptodome_requires_deps := CONFIG_CPYTHON CONFIG_LIBFFI CONFIG_SETUPTOOLS CONFIG_OPENSSL $(musl_dep)
+
+ifndef REQUIRES_PASS
 CONFIG_CRYPTODOME ?= n
 
 # Config requirements are declared in modules/cryptodome.requires and enabled
@@ -250,3 +254,5 @@ cryptodome_cpython_smoke_pythonpath := $(build)/$(cryptodome_dir)/lib
 
 # Build-only CPython capability deps; runtime profile is owned by the consumer.
 cryptodome_cpython_depends := openssl
+
+endif # REQUIRES_PASS

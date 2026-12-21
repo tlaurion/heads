@@ -44,6 +44,10 @@
 #     the installed _sysconfigdata__linux_$(MUSL_ARCH)-linux-musl.py, which
 #     distutils would otherwise use.
 # ---------------------------------------------------------------------------
+python-zstd_requires_config := CONFIG_PYTHON_ZSTD
+python-zstd_requires_deps := CONFIG_CPYTHON CONFIG_SETUPTOOLS CONFIG_ZLIB $(musl_dep)
+
+ifndef REQUIRES_PASS
 CONFIG_PYTHON_ZSTD ?= n
 
 # Config requirements are declared in modules/python-zstd.requires and enabled
@@ -154,3 +158,5 @@ python-zstd_tools_depends := $(build)/$(python-zstd_dir)/.build
 python-zstd_cpython_smoke_pythonpath := $(build)/$(python-zstd_dir)/src
 
 python-zstd_cpython_depends := zlib
+
+endif # REQUIRES_PASS

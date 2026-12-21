@@ -139,7 +139,7 @@ modules for the selected board.
 | `<mod>_cpython_profiles` / `_cpython_profile` | module needing runtime profile | Adds profile delta (`config/python/profiles/<name>/`) | `make ... cpython_test` stamp, board build |
 | `<mod>_cpython_build_required_stdlib` | module built against target CPython | Stdlib kept in INSTALL build tree only (not staged runtime) | module build, `cpython_smoke` |
 | `<mod>_cpython_build_required_dynload` | module built against target CPython | Dynload kept in INSTALL build tree only | module build, `cpython_smoke` |
-| `<mod>_cpython_depends` | module/profile owning an external capability | Adds CPython build-order dependencies (for example libffi/openssl/zlib); config gates come from `modules/<feature>.requires` | module configure/build |
+| `<mod>_cpython_depends` | module/profile owning an external capability | Adds CPython build-order dependencies (for example libffi/openssl/zlib); config gates are embedded at the top of `modules/<name>` | module configure/build |
 | `<mod>_cpython_runtime_required_encodings` | module needing extra encodings | Generated per-board `build/<board>/cpython-runtime-required-encodings.txt` | runtime smoke/import trace |
 | `<mod>_cpython_smoke_imports` | module/runtime consumer | Per-board smoke imports aggregated by `modules/cpython` | `make BOARD=<board> cpython_smoke` |
 | `<mod>_cpython_smoke_pythonpath` | module staged as tools.cpio tree | Extra PYTHONPATH for smoke against build tree artifacts | `make BOARD=<board> cpython_smoke` |
@@ -178,6 +178,8 @@ runs their command-flow plans automatically; see
    `<mod>_cpython_build_required_{stdlib,dynload}` (build-only; not staged).
 4. If module is staged as tools.cpio package, declare
    `<mod>_cpython_smoke_pythonpath`.
-5. Declare config-gate requirements in `modules/<feature>.requires`; the global
-   Makefile enables them before module load. Keep build order in `_depends`.
+5. Declare config-gate requirements (`<name>_requires_config/_deps`) at the top
+   of `modules/<name>` (guarded by `ifndef REQUIRES_PASS`) and list the module in
+   Makefile `module_requirement_modules`/`module_requirement_files` so the
+   REQUIRES_PASS closure runs. Keep build order in `_depends`.
 6. Run `cpython_smoke` for affected boards and a board build.

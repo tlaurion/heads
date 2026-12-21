@@ -469,24 +469,31 @@ endef
 # The main Makefile will collect all data files from enabled modules:
 #   $(call data,$(modules-y))
 
-# Module-owned config requirements.  These sidecar files are loaded before
-# module implementations so selecting a feature in a board config enables its
-# required CONFIG_* gates before modules-y is populated.  Build ordering remains
-# explicit in each module's <mod>_depends list.
-module_requirement_files := $(sort $(wildcard modules/*.requires))
-include $(module_requirement_files)
-module_requirement_modules := $(patsubst modules/%.requires,%,$(module_requirement_files))
+# Load module-owned config requirements once to resolve the transitive
+# CONFIG_* closure before including module bodies. Requiring modules embed
+# <name>_requires_config/_deps at the top of modules/<name> and guard their
+# bodies with `ifndef REQUIRES_PASS`; this first include reads only those vars.
+module_requirement_modules := chipsec chipsec-km cryptodome openssh-client python-zstd wyng-backup
+module_requirement_files := modules/chipsec modules/chipsec-km modules/cryptodome modules/openssh modules/python-zstd modules/wyng-backup
 
-# x86 TPM boards: select chipsec instead of the removed tpm-gpio-reset PoC.
-# Keep this gate in sync with the former TPM_ANY definition (x86 + CONFIG_TPM,
-# or TPM2_TOOLS). chipsec-km remains opt-in per board (CONFIG_CHIPSEC_KM) until
-# its kernel out-of-tree build contract is proven for automatic selection.
+REQUIRES_PASS := 1
+include $(module_requirement_files)
+REQUIRES_PASS :=
+
+# Build a target-only expansion pool (prefix expansion needed for tokens like
+# $(musl_dep), whose value is not known at parse time).
+all_module_targets := $(foreach m,$(filter-out %.requires,$(wildcard modules/*)),$($(notdir $(m))_target))
+
+# Configure x86 TPM-board auto-selection early enough that both the config
+# closure and module include see the resolved feature selection.  The
+# selection mirrors the old TPM_ANY gate but switches removed tpm-gpio-reset
+# to chipsec.  Kernel-module staging remains opt-in (CONFIG_CHIPSEC_KM).
 TPM_ANY :=
 ifeq "$(CONFIG_TARGET_ARCH)" "x86"
 TPM_ANY := $(CONFIG_TPM)
-ifeq "$(CONFIG_TPM2_TOOLS)" "y"
-TPM_ANY := y
 endif
+ifneq "$(filter y,$(CONFIG_TPM2_TOOLS))" ""
+TPM_ANY := y
 endif
 ifeq "$(TPM_ANY)" "y"
 override CONFIG_CHIPSEC := y
@@ -506,8 +513,8 @@ module_requirement_resolve = $(if $(filter-out $(1),$(2)),\
 module_requirement_closure := $(call module_requirement_resolve,,$(module_requirement_roots))
 $(foreach c,$(module_requirement_closure),$(eval override $(c) := y))
 
-# Bring in all of the module definitions; .requires sidecars were handled above.
-module_files := $(filter-out %.requires,$(wildcard modules/*))
+# Bring in all of the module definitions.
+module_files := $(wildcard modules/*)
 include $(module_files)
 
 # CPython smoke imports from build-tree PYTHONPATHs must wait for the owning

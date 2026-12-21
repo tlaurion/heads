@@ -114,33 +114,40 @@ Three files interact to determine what goes into `tools.cpio` (the initrd):
 |------|------|------|
 | `boards/<board>/<board>.config` | `CONFIG_FOO=y` | Board-specific Make variable (e.g. `CONFIG_GPG2=y` enables GPG) |
 | `modules/<name>` | `CONFIG_FOO ?= y` | Module default — only sets the variable if the board config did not |
-| `Makefile` | load `modules/*.requires`, then `modules/*` | Enables module-owned config requirements before loading implementations |
+| `Makefile` | REQUIRES_PASS include of requiring modules, then `modules/*` | Enables module-owned config requirements before loading implementations |
 | `Makefile` | `bin_modules-$(CONFIG_FOO) += foo` | Conditionally builds and adds the module to `tools.cpio` |
 
 Module authors must choose the right INSTALL macro (INSTALL-BIN / INSTALL-LIB / INSTALL-DATA — see `build-freshness.md`) for each payload; the rule is by file class, not by which cpio the file lands in.
 
-Modules declare config-gate requirements in `modules/<feature>.requires`:
+Modules declare config-gate requirements at the top of `modules/<name>`:
 
 ```make
 <feature>_requires_config := CONFIG_FEATURE
 <feature>_requires_deps   := CONFIG_DEP1 CONFIG_DEP2
+
+ifndef REQUIRES_PASS
+...
+endif # REQUIRES_PASS
 ```
 
-The global Makefile loads these sidecars before `modules/*`, resolves the
-transitive `CONFIG_*` closure, and enables required gates. Board configs select
-features only; they do not repeat dependency lists. Build ordering remains
-explicit in `<mod>_depends`, which the module harness turns into `.build`
-prerequisites. A sidecar may describe a feature gate that shares an
-implementation module with another feature.
+The global Makefile first includes the requiring module files with
+`REQUIRES_PASS` set (so only the `<name>_requires_*` vars are read), resolves the
+transitive `CONFIG_*` closure, and enables required gates. It then includes all
+`modules/*` normally to load full module bodies. Board configs select features
+only; they do not repeat dependency lists. Build ordering remains explicit in
+`<mod>_depends`, which the module harness turns into `.build` prerequisites. A
+module may describe a feature gate that shares an implementation module with
+another feature.
 
 **The inclusion decision tree for any board:**
 
 1. `include $(CONFIG)` loads the board config — any `CONFIG_FOO=y`
    (no `export` needed) becomes a Make variable.
-2. The Makefile loads `modules/*.requires`, enables their transitive
-   `CONFIG_*` closure, then loads every module implementation. Each module can
-   set a default with `?=` which only applies if the board config did not already
-   set the variable.
+2. The Makefile does a `REQUIRES_PASS` include of requiring module files to
+   read embedded `<name>_requires_*` vars, enables their transitive `CONFIG_*`
+   closure, then loads every module implementation. Each module can set a default
+   with `?=` which only applies if the board config did not already set the
+   variable.
 3. `bin_modules-$(CONFIG_FOO) += foo` conditionally adds the
    module to `tools.cpio` — when `CONFIG_FOO` is `y`, the module is built and included;
    when `n` or unset, it is skipped.

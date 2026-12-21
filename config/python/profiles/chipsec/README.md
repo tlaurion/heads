@@ -18,7 +18,7 @@ Additive CPython profile for the CHIPSEC userspace package on Heads. Opt-in
   the package would break those paths.
 - `drivers/`, `*.ko`, `setup.py`, the manual, `tests/`, the host `chipsec_tools/`
   tree and other host-only build artifacts are **not** staged.
-- `modules/chipsec.requires` enables `CONFIG_CPYTHON` and `CONFIG_OPENSSL`.
+- `modules/chipsec` (top-of-file requires vars) enables `CONFIG_CPYTHON` and `CONFIG_OPENSSL`.
   `_hashlib` (hashlib's OpenSSL backend) is enabled in this profile's
   `Setup.local` and its `libcrypto` dependency is owned here via
   `chipsec_cpython_depends := openssl`, so chipsec-only boards are self-contained.
