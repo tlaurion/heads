@@ -791,6 +791,14 @@ define define_module =
 	touch "$$@"
   endif
 
+  # Repo modules: .patched is created by the .canary recipe as a side effect.
+  # Declare an explicit rule so parallel make waits for .canary instead of
+  # failing with "No rule to make target .../.patched".
+  ifneq "$($1_repo)" ""
+  $(build)/$($1_base_dir)/.patched: $(build)/$($1_base_dir)/.canary
+	@test -e "$$@" || { echo "ERROR: $$@ missing after canary for $1"; exit 1; }
+  endif
+
   # Allow the module to override the destination configuration file
   # via a relative path.  Linux uses this to have a per-board build.
   $(eval $1_config_file_path := $(build)/$($1_dir)/$(or $($1_config_file),.config))
