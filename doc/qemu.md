@@ -111,6 +111,25 @@ the current worktree.  The default is a QCOW2 image named `root.qcow2`:
   run
 ```
 
+## CPython/chipsec QA boards
+
+These branch-specific QA boards use the normal GUI bootscript (`/bin/gui-init.sh`):
+
+- `qemu-coreboot-fbwhiptail-tpm2-cpython`
+- `qemu-coreboot-fbwhiptail-tpm2-cpython-chipsec`
+- `qemu-coreboot-fbwhiptail-tpm2-cpython-wyng-chipsec`
+- `qemu-coreboot-fbwhiptail-tpm2-wyng`
+
+Run one with the existing Docker/QEMU target:
+
+```sh
+HEADS_DISABLE_USB=1 ./docker_repro.sh make BOARD=qemu-coreboot-fbwhiptail-tpm2-cpython run
+```
+
+
+This shell is a QA affordance only; it bypasses the GUI and authenticated
+recovery flow and must not be selected by production board configs.
+
 ## Saving Disk Images from Build-Dir Wipes
 
 **The current worktree is bind-mounted at the same path inside the container**

@@ -1,0 +1,123 @@
+# chipsec: Intel CHIPSEC platform security assessment framework (userspace).
+#
+# Source: https://github.com/tlaurion/chipsec (commit 497464502b374ae3ce3fb515281f31e99da3908d,
+# branch pltrst-gpio-lock-green), proposed upstream as
+# https://github.com/chipsec/chipsec/pull/3005. Based on chipsec2 2.1.0.
+# Adds Skylake+ PLTRST# GPIO lock mappings (PoC a29f5bd).
+#
+# Pinned commit:
+#   https://github.com/tlaurion/chipsec/commit/497464502b374ae3ce3fb515281f31e99da3908d
+#
+# Dated source notes:
+# - Pin added 2026-11-25 (commit 674cdd30).
+# - PLTRST lock ordering 2026-11-26 (commits 6d3cfc11 / 78b90fd8).
+# - Updated to chipsec2 tip 4fdaf5f (2.1.0), which includes upstream PRs
+#   https://github.com/chipsec/chipsec/pull/2945,
+#   https://github.com/chipsec/chipsec/pull/2955,
+#   https://github.com/chipsec/chipsec/pull/2956; no patches carried.
+# - Repointed to https://github.com/tlaurion/chipsec (upstream PR
+#   https://github.com/chipsec/chipsec/pull/3005, Skylake+ PLTRST# GPIO
+#   lock mappings, PoC a29f5bd) pending upstream merge.
+# Reason for pin: reproducible builds; carries
+# https://github.com/chipsec/chipsec/pull/3005 (Skylake+ PLTRST# GPIO lock
+# mappings) on top of chipsec2 2.1.0.
+#
+# Linked PRs / tickets:
+# - https://github.com/chipsec/chipsec/pull/3005 -- Skylake+ PLTRST#
+#   GPIO lock mappings (source: https://github.com/tlaurion/chipsec, this pin).
+# - https://github.com/chipsec/chipsec/pull/2945 -- Add
+#   common.pltrst_gpio_lock module (merged upstream in 2.1.0).
+# - https://github.com/chipsec/chipsec/pull/2955 -- preserve result codes
+#   (merged upstream in 2.1.0).
+# - https://github.com/chipsec/chipsec/pull/2956 -- report module errors
+#   (merged upstream in 2.1.0).
+# - coreboot PLTRST pad-lock tickets: CB95514, CB95515 (coreboot-dasharo_nv4x),
+#   CB93324 (coreboot-26.09); see patches/coreboot-*/ for those patch series.
+# - Heads upstream context: doc/TPM_GPIO_Reset_Vulnerability.md and
+#   doc/TPM_GPIO_Reset_Approaches.md (historical PoC references).
+#
+# CPython profile contract:
+# - The keep-lists in config/python/profiles/chipsec are closed allowlists
+#   derived from tracing `chipsec_main.py --help` and `chipsec_main.py -lm -nb`
+#   on the target Python. They add hashlib/_hashlib, argparse, configparser,
+#   heapq, locale, platform, uuid, the XML/helper closure (_elementtree,
+#   pyexpat, gettext, glob, json, shutil, ...), and mmap/resource.
+# - _hashlib (hashlib's OpenSSL backend) needs libcrypto at runtime, so this
+#   module owns CONFIG_OPENSSL (modules/chipsec.requires) and lists `openssl`
+#   in chipsec_cpython_depends. A chipsec-only board therefore carries the
+#   library dependency it introduced.
+# - Optional cryptography / brotli / _lzma / _bz2 / _uuid stay absent: the
+#   trace attempts them only through guarded optional imports on paths the
+#   safe CLI commands do not take.
+#
+# Driver limits (kept separate, never auto-loaded):
+# - Driver-backed checks require chipsec.ko, built/staged by modules/chipsec-km
+#   against the Heads kernel (CONFIG_CHIPSEC_KM=y); loading is manual. A separate
+#   opt-in QEMU check verified insmod return code 0 and /dev/chipsec creation.
+#   The regular smoke covers only non-driver CLI paths (--help, -lm -nb);
+#   hardware-backed checks remain hardware-specific and unverified.
+chipsec_requires_config := CONFIG_CHIPSEC
+chipsec_requires_deps := CONFIG_CPYTHON CONFIG_OPENSSL CONFIG_LIBFFI
+
+ifndef REQUIRES_PASS
+CONFIG_CHIPSEC ?= n
+
+# CONFIG_CPYTHON/CONFIG_OPENSSL are enabled by module header
+# config-requirements (REQUIRES_PASS) before module body load; _depends
+# below owns build ordering.
+modules-$(CONFIG_CHIPSEC) += chipsec
+
+# CPython profile contract (consumed by modules/cpython).
+chipsec_cpython_profiles += chipsec
+
+chipsec_version := git
+chipsec_dir := chipsec-git
+chipsec_repo := https://github.com/tlaurion/chipsec.git
+chipsec_commit_hash := 497464502b374ae3ce3fb515281f31e99da3908d
+
+chipsec_depends := cpython libffi $(musl_dep)
+
+# modules/cpython is included after modules/chipsec (alphabetical glob), so
+# derive cpython_mm recursively and expand it only at recipe/tools use time.
+cpython_mm ?= $(word 1,$(subst ., ,$(cpython_version))).$(word 2,$(subst ., ,$(cpython_version)))
+
+# Keep the explicit `make chipsec` target a working no-op (clone/configure/
+# no-build) and generate the wrapper during configure. The configure command
+# runs through define_module -> eval -> recipe, so the wrapper's literal "$@"
+# is written as $$$$@ here: $$$$ -> $$ in the generated recipe, then $$ -> $
+# when make expands the recipe for the shell.
+# PYTHONPATH puts the staged chipsec/ ahead of stdlib in the minimal musl image.
+chipsec_configure = \
+	printf '.PHONY: true\ntrue:\n' > Makefile.nobuild && \
+	printf '\#!/bin/sh\nexport PYTHONDONTWRITEBYTECODE=1\nexport PYTHONPATH=/lib/python$(cpython_mm)/site-packages\nexec /bin/python3 /lib/python$(cpython_mm)/site-packages/chipsec_main.py "$$$$@"\n' > chipsec-wrapper && \
+	chmod 755 chipsec-wrapper
+chipsec_target := -f Makefile.nobuild
+
+# chipsec-wrapper is built in $(build)/$(chipsec_dir) by _configure above;
+# chipsec_output paths are prefixed with the module build dir by `bins` and
+# flattened to /bin/chipsec-wrapper by initrd_bin_add.
+chipsec_output := chipsec-wrapper
+
+# /bin/chipsec -> chipsec-wrapper (relative symlink inside tools/bin).
+ifeq "$(CONFIG_CHIPSEC)" "y"
+initrd_bins += $(initrd_bin_dir)/chipsec
+$(initrd_bin_dir)/chipsec: $(build)/$(chipsec_dir)/.build
+	$(call do,INSTALL-LINK,chipsec -> chipsec-wrapper,\
+		ln -sfn chipsec-wrapper "$@")
+endif
+
+# Full native package layout under site-packages. Recursive (=) so
+# $(cpython_mm) resolves after modules/cpython has loaded.
+chipsec_tools = \
+	$(build)/$(chipsec_dir)/chipsec|lib/python$(cpython_mm)/site-packages/chipsec \
+	$(build)/$(chipsec_dir)/chipsec_main.py|lib/python$(cpython_mm)/site-packages/chipsec_main.py \
+	$(build)/$(chipsec_dir)/chipsec_util.py|lib/python$(cpython_mm)/site-packages/chipsec_util.py
+
+# D7: stage_tools_file attaches no .build prerequisite; declare the module
+# sentinel here so tools.cpio rebuilds with the staged package.
+chipsec_tools_depends := $(build)/$(chipsec_dir)/.build
+
+# _hashlib needs libcrypto and _ctypes needs libffi at runtime.
+chipsec_cpython_depends := libffi openssl
+
+endif # REQUIRES_PASS

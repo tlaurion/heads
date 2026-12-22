@@ -31,8 +31,8 @@ All register addresses were cross-checked against coreboot 26.06 source code
 and the kukrimate/tpm-gpio-fail reference implementation. Bit field definitions
 (PADRSTCFG, mode mask) were verified against the Linux kernel pinctrl-intel.c.
 
-See `tpm-gpio-detect` for the authoritative per-platform
-register map:
+The removed `tpm-gpio-detect` tool (historical; removed in favor of chipsec, see git history)
+documented the per-platform register map:
 
 - Header comments (lines 50-76): port, pad index, PAD_CFG_BASE, lock offset
   per platform family (CNP-LP, SPT/KBP, ADL-P, ADL-S, RPL-S, MTL).
@@ -47,7 +47,7 @@ Note: Intel doc 834810 does not cover pre-Tiger Lake platforms. The SPT/KBP
 Linux Sunrise Point pinctrl driver (`SPT_H_PADCFGLOCK 0x090`,
 `SPT_LP_PADCFGLOCK 0x0a0`) and merged coreboot 95661, not from an Intel
 register map. The detector table
-(`build/x86/tpm-gpio-fail-*/detect/platforms/skl_kbl.c`) follows that:
+(`build/x86/tpm-gpio-fail-*/detect/platforms/skl_kbl.c`, historical reference) follows that:
 `platform_skl_kbl_s_h` (PCH-H) has GPP_A1-A9 at `0x90` and GPP_B13 at
 `0x98`; `platform_skl_kbl_lp` has GPP_A1-A9 at `0xa0` and GPP_B13 at
 `0xa8`.
@@ -129,7 +129,7 @@ alone — a logic analyzer on the LPC/eSPI reset line is needed.
 PADCFGLOCK and PADCFGLOCKTX registers are read/writable via `/dev/mem` on ADL-P
 when `CONFIG_STRICT_DEVMEM=n` (Heads default).
 
-See `tpm-gpio-detect and tpm-gpio-assert C binaries` for per-platform lock register
+See the removed `tpm-gpio-detect`/`tpm-gpio-assert` C binaries (historical; see git history) for per-platform lock register
 addresses: the `_get_lock_base()` helper function (lines 853-866) maps each
 PCH family to its PADCFGLOCK offset, and `check_lock_registers()` (lines
 1062-1099) performs the read/check at runtime.
@@ -164,7 +164,7 @@ in `doc/TPM_GPIO_Reset_Vulnerability.md` (see "Upstream Tracking").
 
 **What we did:** Read DW0/DW1 of GPP_B13 via `/dev/mem`, save originals, write
 0x80000000 to DW0 (GPIO output + bit 31), write 0 to DW1, wait 1s, restore
-originals. See `assert_pltrst()` in `tpm-gpio-detect and tpm-gpio-assert C binaries` for
+originals. See `assert_pltrst()` in the removed `tpm-gpio-detect`/`tpm-gpio-assert` C binaries (historical; see git history) for
 the exact implementation.
 
 **Result on NV4x (ADL-P):**
@@ -225,7 +225,7 @@ blocked our writes.
 **Result on NV4x:** PADCFGLOCK=0x00010203 (bits 0, 8, 17 set; bit 13/GPP_B13 NOT
 set). PADCFGLOCKTX=0x00000000. Pad is NOT locked.
 
-See `check_lock_registers()` in `tpm-gpio-detect and tpm-gpio-assert C binaries` for
+See `check_lock_registers()` in the removed `tpm-gpio-detect`/`tpm-gpio-assert` C binaries (historical; see git history) for
 per-platform PADCFGLOCK/PADCFGLOCKTX address calculation and the
 `_get_lock_base()` helper for lock offset mapping (lines 853-866).
 
@@ -341,10 +341,14 @@ and are not available to the open-source community:
 
 ---
 
-## 5. What the C Tools Provide
+## 5. What the C Tools Provided (historical)
 
-The C binaries (`tpm-gpio-detect` and `tpm-gpio-assert`) replace the bash PoC.
-They use libpci for PCI access and self-documenting output.
+The C binaries (`tpm-gpio-detect` and `tpm-gpio-assert`, now removed in favor of chipsec)
+replaced the bash PoC. They used libpci for PCI access and self-documenting output.
+Current TPM-capable x86 Heads builds select chipsec; chipsec-km is opt-in via
+`CONFIG_CHIPSEC_KM=y` and must be enabled/built for driver-backed checks.
+Use `chipsec -m common.pltrst_gpio_lock` for PLTRST# GPIO lock assessment
+(driver-backed, manual `insmod.sh` of chipsec.ko when staged).
 
 ### 5.1 Vulnerability Classification (3-Tier)
 
@@ -379,7 +383,13 @@ See [Heads Wiki Threat Model](https://osresearch.net/Heads-threat-model/) for mi
 
 ## 6. Community Testing Request
 
-See [Heads Wiki Recovery Shell](https://osresearch.net/RecoveryShell/#tpm-gpio-reset-vulnerability-testing) for testing instructions using the C tools (`tpm-gpio-detect`, `tpm-gpio-assert`).
+For current Heads builds, use chipsec on TPM-capable x86 boards (selected automatically).
+chipsec-km is opt-in via `CONFIG_CHIPSEC_KM=y` and must be enabled/built for
+driver-backed checks. Load `chipsec.ko` manually when needed, then run
+`chipsec -m common.pltrst_gpio_lock` and capture output. See
+[doc/TPM_GPIO_Reset_Vulnerability.md](TPM_GPIO_Reset_Vulnerability.md) for the current
+test entry point. Historical C-tool instructions (`tpm-gpio-detect`/`tpm-gpio-assert`)
+are removed with the `tpm-gpio-reset` module.
 
 ---
 
@@ -525,12 +535,14 @@ kukri's `skl_kbl.c`, which names the same two pads `CLKRUN` and
 
 ---
 
-## Appendix A: Key Register Addresses Reference
+## Appendix A: Key Register Addresses Reference (historical)
 
-Register definitions are in the C source:
+Register definitions were in the removed C source (see git history before chipsec migration):
 - `detect/platforms/*.c` -- per-platform PCH IDs, GPIO pad lock offsets/ports/bits
 - `reset/inteltool.c` -- DW0 assertion offsets and PCH detection switch
-- See `modules/tpm-gpio-reset` for build configuration.
+- `modules/tpm-gpio-reset` (removed) contained the build configuration.
+
+Current platform assessment uses chipsec (`modules/chipsec`, selected on TPM-capable x86 boards).
 
 ---
 

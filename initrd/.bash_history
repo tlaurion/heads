@@ -22,10 +22,8 @@ cbmem --console | less
 # Reboot/power off (important for devices with no keyboard to escape recovery shell):
 reboot.sh  # Press Enter with this command to reboot.sh
 poweroff.sh  # Press Enter with this command to power off
-# TPM GPIO Reset Vulnerability test results on USB thumb drive:
-mount-usb.sh --mode rw && tpm-gpio-detect 2>&1 | tee /media/tpm-gpio-detect.log ; umount /media
-# Assert PLTRST# via P2SB PCR write and check TPM PCRs test results on USB thumb drive
-mount-usb.sh --mode rw && tpm-gpio-assert 2>&1 | tee /media/tpm-gpio-assert.log ; umount /media
+# TPM GPIO Reset / PLTRST# GPIO lock assessment (chipsec) on USB thumb drive:
+mount-usb.sh --mode rw && { insmod.sh /lib/modules/chipsec.ko 2>/dev/null; chipsec -m common.pltrst_gpio_lock 2>&1 | tee /media/chipsec-pltrst_gpio_lock.log; umount /media; }
 # Verify FLOCKDN (PR0 SMI successful) for chipset locking works when calling lock_chip.sh and log everything required to USB thumb drive
 mount-usb.sh --mode rw && ( echo "---- BEFORE locking internal flasher output -----" && $CONFIG_FLASH_OPTIONS 2>&1 && lock_chip.sh 2>&1 && echo "---- AFTER locking internal flasher output -----" && $CONFIG_FLASH_OPTIONS 2>&1 ) | tee -a /media/lock_chipset.log ; umount /media
 # Get coreboot console logs to USB thumb drive:

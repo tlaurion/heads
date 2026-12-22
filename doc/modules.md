@@ -40,7 +40,6 @@ Not all tools are BusyBox applets — many are standalone binaries compiled as s
 | `CONFIG_UTIL_LINUX` | util-linux | Standalone |
 | `CONFIG_OPENSSL` | openssl | Standalone |
 | `CONFIG_TPM2_TOOLS` | tpm2-tools | Standalone |
-| `TPM_ANY` (derived) | tpm-gpio-reset | Standalone |
 | `CONFIG_BASH` | bash | Standalone |
 | `CONFIG_POWERPC_UTILS` | powerpc-utils | Standalone |
 | `CONFIG_IO386` | io386 | Standalone |
@@ -115,16 +114,45 @@ Three files interact to determine what goes into `tools.cpio` (the initrd):
 |------|------|------|
 | `boards/<board>/<board>.config` | `CONFIG_FOO=y` | Board-specific Make variable (e.g. `CONFIG_GPG2=y` enables GPG) |
 | `modules/<name>` | `CONFIG_FOO ?= y` | Module default — only sets the variable if the board config did not |
-| `Makefile` | `include modules/*` | Loads all module files into the Make namespace |
+| `Makefile` | REQUIRES_PASS include of requiring modules, then `modules/*` | Enables module-owned config requirements before loading implementations |
 | `Makefile` | `bin_modules-$(CONFIG_FOO) += foo` | Conditionally builds and adds the module to `tools.cpio` |
+
+Module authors must choose the right INSTALL macro (INSTALL-BIN / INSTALL-LIB / INSTALL-DATA — see `build-freshness.md`) for each payload; the rule is by file class, not by which cpio the file lands in.
+
+Modules declare config-gate requirements at the top of `modules/<name>`:
+
+```make
+<feature>_requires_config := CONFIG_FEATURE
+<feature>_requires_deps   := CONFIG_DEP1 CONFIG_DEP2
+
+ifndef REQUIRES_PASS
+...
+endif # REQUIRES_PASS
+```
+
+The global Makefile first includes the requiring module files with
+`REQUIRES_PASS` set (so only the `<name>_requires_*` vars are read), resolves the
+transitive `CONFIG_*` closure, and enables required gates. It then includes all
+`modules/*` normally to load full module bodies. Board configs select features
+only; they do not repeat dependency lists. Build ordering remains explicit in
+`<mod>_depends`, which the module harness turns into `.build` prerequisites. A
+module may describe a feature gate that shares an implementation module with
+another feature.
+
+When adding a new requiring module, also add its module name to
+`module_requirement_modules` and its `modules/<name>` file to
+`module_requirement_files` in `Makefile` (the REQUIRES_PASS pass reads only that
+explicit list).
 
 **The inclusion decision tree for any board:**
 
 1. `include $(CONFIG)` loads the board config — any `CONFIG_FOO=y`
    (no `export` needed) becomes a Make variable.
-2. `include modules/*` loads every module file.  Each module
-   can set a default with `?=` which only applies if the board config didn't already
-   set the variable.
+2. The Makefile does a `REQUIRES_PASS` include of requiring module files to
+   read embedded `<name>_requires_*` vars, enables their transitive `CONFIG_*`
+   closure, then loads every module implementation. Each module can set a default
+   with `?=` which only applies if the board config did not already set the
+   variable.
 3. `bin_modules-$(CONFIG_FOO) += foo` conditionally adds the
    module to `tools.cpio` — when `CONFIG_FOO` is `y`, the module is built and included;
    when `n` or unset, it is skipped.
@@ -168,10 +196,13 @@ The TPM1 `tpm` mega-binary and its library (`util/tpm` → `bin/tpm`,
 `CONFIG_TPM2_TOOLS`, which pulls in the `tpm2-tools` module instead, and
 `tpmr.sh` dispatches TPM1 vs TPM2 subcommands on that flag.
 
-The `tpm-gpio-reset` module (`modules/tpm-gpio-reset`) builds `tpm-gpio-detect` / `tpm-gpio-assert` for any x86 board with a TPM: `TPM_ANY` is `y` when `CONFIG_TPM=y` (TPM1.2) or `CONFIG_TPM2_TOOLS=y` (TPM2.0); the tools are Intel/x86-specific, so `TPM_ANY` stays empty on other architectures (the ppc64 talos-2 sets `CONFIG_TPM=y` but must not select the module), and the module depends on `pciutils` for libpci only, since it shells out to the board's TPM stack at runtime.  `tpm-gpio-assert` dispatches on which TPM CLI the initramfs packs (`bin/tpm2` vs `bin/tpm`; `bin/tpm2` wins when both are present):
-
-- **TPM2.0**: `tpm2 startup -c` before and after, `tpm2 pcrread` (sha256) for the PCR dumps, and `tpm2 shutdown -c` immediately before the PLTRST# assertion for a clean session shutdown.
-- **TPM1.2**: `tpm pcrread -ix <i>` for PCRs 0-15 (bare SHA1 digests), a raw 16-byte `TPM_Startup(TPM_STARTUP_FULL)` on `/dev/tpm0` after the assertion to reinitialize (the packed tpm-tools binary has no startup subcommand), and no shutdown step -- the PLTRST# pulse itself performs a full `_TPM_Init` (PCRs zero, NVRAM preserved).
+For TPM-capable x86 boards (`CONFIG_TPM=y` or `CONFIG_TPM2_TOOLS=y` on x86),
+chipsec is auto-selected (`CONFIG_CHIPSEC=y`). chipsec-km is opt-in via
+`CONFIG_CHIPSEC_KM=y` and requires kernel build support (e.g.
+`CONFIG_LINUX_VERSION` set) to build/stage the chipsec kernel module for manual
+loading. chipsec provides platform security assessment (including the
+`common.pltrst_gpio_lock` module for TPM GPIO reset/PLTRST# lock state). The
+chipsec kernel module is never auto-loaded.
 
 ### Board-enabled modules
 
@@ -232,7 +263,8 @@ The build is stamp-driven.  A tarball source recipe extracts the archive,
 applies patches, and then creates `.canary`.  A git source recipe attempts to
 reset or initialize the pinned source before writing or updating `.canary`; when
 `.patched` is absent, its patch branch processes zero or more configured patches
-and then creates `.patched`, including the no-patch case.  `.configured`
+and then creates `.patched`, including the no-patch case. A pin/reset removes
+`.patched` so the replacement checkout is patched before configure. `.configured`
 depends on `.canary`, and `.build` depends on `.configured` and dependency-module
 `.build` stamps.  Plain `make` does not
 infer arbitrary source-file or `CFLAGS` changes.  The `.clean` targets remove
