@@ -139,6 +139,11 @@ only; they do not repeat dependency lists. Build ordering remains explicit in
 module may describe a feature gate that shares an implementation module with
 another feature.
 
+When adding a new requiring module, also add its module name to
+`module_requirement_modules` and its `modules/<name>` file to
+`module_requirement_files` in `Makefile` (the REQUIRES_PASS pass reads only that
+explicit list).
+
 **The inclusion decision tree for any board:**
 
 1. `include $(CONFIG)` loads the board config — any `CONFIG_FOO=y`

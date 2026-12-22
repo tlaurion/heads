@@ -156,7 +156,9 @@ _collections_abc abc types`; base runtime encodings
 3. If module builds against target CPython, declare
    `<mod>_cpython_build_required_{stdlib,dynload}` (build-only; not staged).
 4. Declare config-gate requirements (`<name>_requires_config/_deps`) at the top
-   of `modules/<name>` (guarded by `ifndef REQUIRES_PASS`) and list the module in
-   Makefile `module_requirement_modules`/`module_requirement_files` so the
-   REQUIRES_PASS closure runs. Keep build order in `_depends`.
+   of `modules/<name>` **before** the `ifndef REQUIRES_PASS` guard (the
+   REQUIRES_PASS include reads them; only the module implementation goes inside
+   the guard), and list the module in Makefile `module_requirement_modules` /
+   `module_requirement_files` so the REQUIRES_PASS closure runs. Keep build
+   order in `_depends`.
 5. Build the affected board.
