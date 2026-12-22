@@ -8,7 +8,7 @@ diff --git a/src/wyng09a b/src/wyng09a
 index e53d4ba..a8906bb 100755
 --- a/src/wyng09a
 +++ b/src/wyng09a
-@@ -1783,10 +1783,56 @@ class LocalStorage:
+@@ -1783,10 +1783,60 @@ class LocalStorage:
              return True
  
      def get_fs_type(path):
@@ -52,6 +52,11 @@ index e53d4ba..a8906bb 100755
 +            dev_matches = [m for m in candidates if m[1] == wanted]
 +            if dev_matches:
 +                candidates = dev_matches
++            else:
++                # overmount: hidden mount's device differs; pick longest ancestor mount matching device
++                ancestors = [m for m in mounts if m[1] == wanted and (orig_path == m[0] or orig_path.startswith(m[0].rstrip("/") + "/"))]
++                if ancestors:
++                    candidates = [max(ancestors, key=lambda m: len(m[0]))]
 +        if candidates:
 +            fstype, src = candidates[0][2], candidates[0][3]
 +        else:
